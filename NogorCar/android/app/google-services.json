@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "809290122842",
+    "project_id": "nogorcar",
+    "storage_bucket": "nogorcar.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809290122842:android:c211764a4e92ad12087a63",
+        "android_client_info": {
+          "package_name": "com.nogorcar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5aYSUbpDQB_Fs-1esgAQ5hiD8pYD8C4E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809290122842:android:7cc4392c198ae412087a63",
+        "android_client_info": {
+          "package_name": "com.nogorcar.nogorcar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5aYSUbpDQB_Fs-1esgAQ5hiD8pYD8C4E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function myUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function notBlocked() {
+      return signedIn() && myUser().data.get('blocked', false) != true;
+    }
+
+    // Public app config: guest-readable, writes only via Cloud Functions (Admin SDK).
+    match /config/public {
+      allow read: if true;
+      allow write: if false;
+    }
+    // Reminder texts etc: admin-only read, writes via functions.
+    match /config/private {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /config/{docId} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, delete: if false;
+      // Owner may only append/remove own FCM tokens; everything else via functions.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && notBlocked()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']));
+    }
+
+    // Server-only collections.
+    match /secrets/{uid} {
+      allow read, write: if false;
+    }
+    match /mobiles/{mobile} {
+      allow read, write: if false;
+    }
+    match /txnIds/{txnId} {
+      allow read, write: if false;
+    }
+    match /gps_sessions/{uid} {
+      allow read, write: if false;
+    }
+
+    match /applications/{appId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /gps_credentials/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if false;
+    }
+
+    match /notices/{noticeId} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.uid == request.auth.uid || resource.data.uid == 'broadcast'));
+      // Owner may only append own uid to readBy.
+      allow update: if signedIn() && notBlocked()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+        && request.auth.uid in request.resource.data.get('readBy', []);
+      allow create, delete: if false;
+    }
+
+    match /popups/{popupId} {
+      allow read: if signedIn();
+      // Owner may only append own uid to seenBy.
+      allow update: if signedIn() && notBlocked()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy'])
+        && request.auth.uid in request.resource.data.get('seenBy', []);
+      allow create, delete: if false;
+    }
+
+    match /referrals/{refId} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.referrerUid == request.auth.uid
+            || resource.data.referredUid == request.auth.uid));
+      allow write: if false;
+    }
+
+    match /admin_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /command_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

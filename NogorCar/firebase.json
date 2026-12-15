@@ -1,0 +1,56 @@
+{
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "nogorcar",
+          "appId": "1:809290122842:android:7cc4392c198ae412087a63",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "nogorcar",
+          "appId": "1:809290122842:ios:e82b5303db5399b9087a63",
+          "uploadDebugSymbols": true,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "nogorcar",
+          "appId": "1:809290122842:macos:4c7b29842c82ea6f087a63",
+          "fileOutput": "macos/Runner/Config/GoogleService-Info.plist"
+        }
+      },
+      "web": {
+        "default": {
+          "projectId": "nogorcar",
+          "appId": "1:809290122842:web:13828362eb7a5831087a63",
+          "fileOutput": "lib/firebase_options.dart"
+        }
+      },
+      "windows": {
+        "default": {
+          "projectId": "nogorcar",
+          "appId": "1:809290122842:web:13828362eb7a5831087a63",
+          "fileOutput": "windows/flutter/generated_plugin_registrant.cc"
+        }
+      }
+    }
+  }
+}

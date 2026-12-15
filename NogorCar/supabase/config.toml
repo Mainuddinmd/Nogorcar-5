@@ -1,0 +1,4 @@
+project_id = "nogorcar"
+
+[functions.nogorcar-api]
+verify_jwt = false
