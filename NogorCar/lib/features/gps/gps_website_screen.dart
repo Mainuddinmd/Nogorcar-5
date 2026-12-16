@@ -65,6 +65,15 @@ class _GpsWebsiteScreenState extends State<GpsWebsiteScreen> {
   ///    tap-to-retry error pill on failure. The bar is centered and
   ///    safe-area aware, so it sits correctly on desktop and mobile
   ///    with no overflow.
+  /// 5. Locked viewport (app-shell pages): html/body are fixed to
+  ///    the inset-0 viewport at 100dvh (100vh fallback) with
+  ///    overflow hidden and overscroll-behavior none, so the outer
+  ///    screen cannot drag, pan, bounce or overscroll; the viewport
+  ///    meta is locked without user scaling and iOS gesturestart
+  ///    (page pinch-zoom) is blocked. Only inner areas (the object
+  ///    list / tab panes) scroll, with overscroll containment.
+  ///    All panels, status cards, tabs, search, Dashboard button
+  ///    and live API behaviour are unchanged.
   /// No URLs, forms or API calls are rewritten, so the site's API
   /// connection stays intact.
   static const String _layoutJs = """
@@ -80,10 +89,11 @@ var css='#header,.main-navbar{display:none!important}'
 +'body{padding-top:0!important;margin-top:0!important}'
 +'.content{margin-top:0!important;margin-left:0!important}';
 if(shell){
-css+='.content{height:100vh!important;max-height:100vh!important}'
+css+='.content{height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;overscroll-behavior:none!important}'
 +'@media (max-width:767px){#sidebar{width:100vw!important;max-width:100vw!important;top:0!important;height:100%!important;max-height:100%!important;border-radius:0!important}}'
-+'@media (min-width:768px){#sidebar{top:50%!important;transform:translate(-50%,-50%)!important;max-height:calc(100vh - 32px)!important}}'
-+'html,body{height:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:hidden!important}';
++'@media (min-width:768px){#sidebar{top:50%!important;transform:translate(-50%,-50%)!important;max-height:calc(100vh - 32px)!important;max-height:calc(100dvh - 32px)!important}}'
++'html,body{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;max-width:100%!important;overflow:hidden!important;overscroll-behavior:none!important;-webkit-touch-callout:none!important}'
++'#sidebar .tab-pane-body,#sidebar .sidebar-content{overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}';
 }
 css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(15,23,42,0.94);border-radius:999px;padding:7px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}'
 +'#nc-dash-btn{display:flex;align-items:center;gap:9px;background:#E52D27;color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:15px;font-weight:800;cursor:pointer;letter-spacing:0.2px;font-family:inherit}'
@@ -96,6 +106,12 @@ css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:ca
 +'#nc-data-pill.nc-err{background:#DC2626;cursor:pointer}';
 s.textContent=css;
 (document.head||document.documentElement).appendChild(s);
+try{
+var mv=document.querySelector('meta[name="viewport"]');
+if(!mv){mv=document.createElement('meta');mv.setAttribute('name','viewport');(document.head||document.documentElement).appendChild(mv);}
+mv.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+}catch(err2){}
+document.addEventListener('gesturestart',function(e){e.preventDefault();},{passive:false});
 
 var ICON='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 function showError(btn){
