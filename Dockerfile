@@ -10,14 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 # Copy pubspec files first for better caching
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
-# Get dependencies with retry logic for network resilience
-RUN for i in 1 2 3; do flutter pub get && break || sleep 15; done
+# Get dependencies using lockfile without verbose output
+RUN for i in 1 2 3; do flutter pub get --enforce-lockfile --suppress-analytics && break || sleep 15; done
 
 # Copy entire project
 COPY NogorCar/ ./
 
 # Build web release
-RUN flutter build web --release
+RUN flutter build web --release --no-wasm-dry-run
 
 # Serve stage: nginx
 FROM nginx:alpine
