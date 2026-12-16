@@ -1,33 +1,32 @@
 # Build stage: Flutter SDK + build web
-# Use latest stable Flutter (includes Dart 3.16+, satisfies >=3.10.3 <4.0.0)
+# Use latest stable Flutter (includes Dart 3.12+, satisfies >=3.12.0 <4.0.0)
 FROM ghcr.io/cirruslabs/flutter:latest AS builder
 
 WORKDIR /app
 
-# Install curl for health checks and retry logic
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Install curl and add swap for Render's 512MB memory limit
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && dd if=/dev/zero of=/swapfile bs=1M count=1024 \
+    && mkswap /swapfile && swapon /swapfile
 
 # Copy pubspec files first for better caching
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
-# Get dependencies using lockfile without verbose output
-RUN for i in 1 2 3; do flutter pub get --enforce-lockfile --suppress-analytics && break || sleep 15; done
+# Get dependencies with retry logic (no --enforce-lockfile to allow resolution)
+RUN for i in 1 2 3; do flutter pub get --suppress-analytics && break || sleep 15; done
 
 # Copy entire project
 COPY NogorCar/ ./
 
 # Build web release
-RUN flutter build web --release --no-wasm-dry-run
+RUN flutter build web --release
 
 # Serve stage: nginx
 FROM nginx:alpine
 
-# Copy built web assets
-COPY --from=builder /app/build/web /usr/share/nginx/html
-
-# Copy nginx config template for SPA routing with dynamic $PORT
+# Copy nginx config for SPA routing
 ENV PORT=8080
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8080
 
