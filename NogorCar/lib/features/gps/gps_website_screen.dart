@@ -32,20 +32,39 @@ class _GpsWebsiteScreenState extends State<GpsWebsiteScreen> {
   int _progress = 0;
   String? _error;
 
-  /// Moves the provider site's left vertical toolbar (#sidebarMenu, the
-  /// long icon rail) and its panel (#sidebar) to the right edge via a
-  /// CSS-only override. No URLs, forms or API calls are touched, so the
-  /// site's API connection stays intact. Injected on every page finish;
-  /// the <style> persists across the site's in-page navigation.
-  static const String _sidebarRightJs = """
+  /// Layout fix injected on every page finish (the <style> persists
+  /// across the site's in-page navigation):
+  /// 1. Hide the site's top navbar (#header / .main-navbar) completely
+  ///    and remove the space reserved for it (body padding-top and
+  ///    .content margin-top), so the main content starts at the very
+  ///    top with no empty gap.
+  /// 2. On app-shell pages only (header/navbar present), pin
+  ///    .content to the full viewport height and lock page-level
+  ///    scrolling — internal panels keep their own scrolling, so
+  ///    there is no page-level horizontal/vertical drag on mobile
+  ///    or desktop widths. Non-shell pages (e.g. login) are untouched.
+  /// 3. Keep the existing behaviour of moving the site's left icon
+  ///    rail (#sidebarMenu) and panel (#sidebar) to the right edge.
+  /// No URLs, forms or API calls are touched, so the site's API
+  /// connection stays intact.
+  static const String _layoutJs = """
 (function(){try{
-var id='nc-sidebar-right';
+var id='nc-hide-navbar';
 if(!document.getElementById(id)){
 var s=document.createElement('style');
 s.id=id;
-s.textContent='#sidebarMenu{left:auto!important;right:5px!important}'
+var shell=!!document.querySelector('#header,.main-navbar');
+var css='#header,.main-navbar{display:none!important}'
++'body{padding-top:0!important;margin-top:0!important}'
++'.content{margin-top:0!important}';
+if(shell){
+css+='.content{height:100vh!important;max-height:100vh!important}'
++'html,body{height:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:hidden!important}';
+}
+css+='#sidebarMenu{left:auto!important;right:5px!important}'
 +'#sidebar{left:auto!important;right:110px!important}'
 +'#sidebar .btn-collapse,.btn-collapse.collapse-left{left:auto!important;right:100%!important;border-radius:5px 0 0 5px!important;box-shadow:-3px 0 7px rgba(0,0,0,0.175)!important}';
+s.textContent=css;
 (document.head||document.documentElement).appendChild(s);
 }
 }catch(e){}})();
@@ -65,7 +84,7 @@ s.textContent='#sidebarMenu{left:auto!important;right:5px!important}'
             if (mounted) setState(() => _error = null);
           },
           onPageFinished: (_) {
-            _controller.runJavaScript(_sidebarRightJs);
+            _controller.runJavaScript(_layoutJs);
           },
           onWebResourceError: (e) {
             if (mounted) {
