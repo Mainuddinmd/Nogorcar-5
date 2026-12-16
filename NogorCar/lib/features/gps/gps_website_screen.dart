@@ -38,34 +38,126 @@ class _GpsWebsiteScreenState extends State<GpsWebsiteScreen> {
   ///    and remove the space reserved for it (body padding-top and
   ///    .content margin-top), so the main content starts at the very
   ///    top with no empty gap.
-  /// 2. On app-shell pages only (header/navbar present), pin
-  ///    .content to the full viewport height and lock page-level
-  ///    scrolling — internal panels keep their own scrolling, so
-  ///    there is no page-level horizontal/vertical drag on mobile
-  ///    or desktop widths. Non-shell pages (e.g. login) are untouched.
-  /// 3. Keep the existing behaviour of moving the site's left icon
-  ///    rail (#sidebarMenu) and panel (#sidebar) to the right edge.
-  /// No URLs, forms or API calls are touched, so the site's API
+  /// 2. Hide the left vertical menu rail (#sidebarMenu — Reports,
+  ///    Send command, Show point, Show address, Maintenance,
+  ///    Sharing, Setup) completely, and center the always-visible
+  ///    status/objects panel (#sidebar: status counters, Objects/
+  ///    Events/History tabs, search, object list) horizontally on
+  ///    screen (left:50% + translateX(-50%), max-width 94vw) with
+  ///    .content's left reserve removed, so the panel stays visible
+  ///    and API-connected with no empty gap on the left.
+  /// 3. On app-shell pages only (header/navbar present), pin
+  ///    .content (and the centered #sidebar panel) to the full
+  ///    viewport height starting at the very top (header hidden)
+  ///    and lock page-level scrolling — internal panels keep their
+  ///    own scrolling, so there is no page-level horizontal/
+  ///    vertical drag on mobile or desktop widths. Non-shell
+  ///    pages (e.g. login) are untouched.
+  /// 4. Add a centered floating bottom navbar with a Dashboard
+  ///    button. Clicking it loads the site's Dashboard through the
+  ///    site's own authenticated session/API (its dashboard init +
+  ///    in-page dashboard link), with a spinner while loading and a
+  ///    tap-to-retry error pill on failure. The bar is centered and
+  ///    safe-area aware, so it sits correctly on desktop and mobile
+  ///    with no overflow.
+  /// No URLs, forms or API calls are rewritten, so the site's API
   /// connection stays intact.
   static const String _layoutJs = """
 (function(){try{
-var id='nc-hide-navbar';
-if(!document.getElementById(id)){
+var id='nc-gps-layout';
+if(document.getElementById(id))return;
 var s=document.createElement('style');
 s.id=id;
 var shell=!!document.querySelector('#header,.main-navbar');
 var css='#header,.main-navbar{display:none!important}'
++'#sidebarMenu{display:none!important}'
++'#sidebar{left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:94vw!important;margin-left:0!important}'
 +'body{padding-top:0!important;margin-top:0!important}'
-+'.content{margin-top:0!important}';
++'.content{margin-top:0!important;margin-left:0!important}';
 if(shell){
 css+='.content{height:100vh!important;max-height:100vh!important}'
++'#sidebar{top:0!important;height:100vh!important;max-height:100vh!important}'
 +'html,body{height:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:hidden!important}';
 }
-css+='#sidebarMenu{left:auto!important;right:5px!important}'
-+'#sidebar{left:auto!important;right:110px!important}'
-+'#sidebar .btn-collapse,.btn-collapse.collapse-left{left:auto!important;right:100%!important;border-radius:5px 0 0 5px!important;box-shadow:-3px 0 7px rgba(0,0,0,0.175)!important}';
+css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(15,23,42,0.94);border-radius:999px;padding:7px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}'
++'#nc-dash-btn{display:flex;align-items:center;gap:9px;background:#E52D27;color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:15px;font-weight:800;cursor:pointer;letter-spacing:0.2px;font-family:inherit}'
++'#nc-dash-btn:active{transform:scale(0.97)}'
++'#nc-dash-btn svg{display:block}'
++'.nc-spin{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,0.35);border-top-color:#fff;animation:ncspin 0.7s linear infinite}'
++'@keyframes ncspin{to{transform:rotate(360deg)}}'
++'#nc-dash-error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:99999;background:#DC2626;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.35);display:none;cursor:pointer;max-width:92vw;text-align:center;font-family:inherit}';
 s.textContent=css;
 (document.head||document.documentElement).appendChild(s);
+
+var ICON='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
+function showError(btn){
+var e=document.getElementById('nc-dash-error');
+if(!e){
+e=document.createElement('div');e.id='nc-dash-error';
+e.textContent='Dashboard লোড করা যায়নি। আবার চেষ্টা করতে tap করুন।';
+document.body.appendChild(e);
+e.addEventListener('click',function(){
+e.style.display='none';
+var b=document.getElementById('nc-dash-btn');
+if(b)loadDashboard(b);
+});
+}
+e.style.display='block';
+setTimeout(function(){e.style.display='none';},5000);
+}
+function setLoading(btn,on){
+var label=btn.querySelector('.nc-label');
+if(on){
+btn.dataset.loading='1';
+if(!btn.querySelector('.nc-spin')){
+var sp=document.createElement('span');sp.className='nc-spin';
+btn.insertBefore(sp,btn.firstChild);
+}
+if(label)label.textContent='Loading…';
+}else{
+delete btn.dataset.loading;
+var sp=btn.querySelector('.nc-spin');
+if(sp)sp.remove();
+if(label)label.textContent='Dashboard';
+}
+}
+function loadDashboard(btn){
+if(btn.dataset.loading)return;
+setLoading(btn,true);
+var done=false;
+function finish(ok){
+if(done)return;done=true;
+setLoading(btn,false);
+if(!ok)showError(btn);
+}
+try{
+if(window.app&&app.dashboard&&typeof app.dashboard.init==='function'){
+app.dashboard.init();
+}
+}catch(err){}
+var link=document.querySelector('#sidebarMenuInner a[href*="/dashboard"],#sidebarMenu a[href*="/dashboard"]');
+if(link){try{link.click();}catch(err){}}
+var tries=0;
+var iv=setInterval(function(){
+tries++;
+var dash=document.getElementById('dashboard');
+var ready=false;
+if(dash){
+var cs=getComputedStyle(dash);
+ready=cs.display!=='none'&&cs.visibility!=='hidden'&&dash.offsetParent!==null;
+}
+if(ready){clearInterval(iv);finish(true);}
+else if(tries>=40){clearInterval(iv);finish(false);}
+},250);
+}
+if(!document.getElementById('nc-bottomnav')){
+var bar=document.createElement('div');
+bar.id='nc-bottomnav';
+bar.innerHTML='<button id="nc-dash-btn" type="button">'+ICON+'<span class="nc-label">Dashboard</span></button>';
+document.body.appendChild(bar);
+bar.querySelector('#nc-dash-btn').addEventListener('click',function(){
+loadDashboard(this);
+});
 }
 }catch(e){}})();
 """;
