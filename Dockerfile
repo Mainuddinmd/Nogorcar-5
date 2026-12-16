@@ -25,8 +25,9 @@ FROM nginx:alpine
 # Copy built web assets
 COPY --from=builder /app/build/web /usr/share/nginx/html
 
-# Copy nginx config for SPA routing
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Copy nginx config template for SPA routing with dynamic $PORT
+ENV PORT=8080
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 8080
 
