@@ -1,6 +1,6 @@
 # Build stage: Flutter SDK + build web
-# Flutter 3.24.3 is a well-tested LTS-compatible version with Dart 3.5.x (satisfies >=3.10.3 <4.0.0)
-FROM ghcr.io/cirruslabs/flutter:3.24.3 AS builder
+# Use latest stable Flutter (includes Dart 3.16+, satisfies >=3.10.3 <4.0.0)
+FROM ghcr.io/cirruslabs/flutter:latest AS builder
 
 WORKDIR /app
 
