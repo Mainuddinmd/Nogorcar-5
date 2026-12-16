@@ -1,0 +1,16 @@
+.git
+.gitignore
+Problem.txt
+NogorCar/.dart_tool
+NogorCar/build
+NogorCar/.flutter-plugins
+NogorCar/.flutter-plugins-dependencies
+NogorCar/android/app/build
+NogorCar/ios/Flutter/Generated.xcconfig
+NogorCar/ios/Flutter/app.flx
+NogorCar/ios/Flutter/app.xcconfig
+NogorCar/web/.dart_tool
+NogorCar/web/build
+*.log
+.DS_Store
+Thumbs.db

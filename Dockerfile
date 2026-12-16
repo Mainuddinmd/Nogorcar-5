@@ -1,19 +1,13 @@
 # Build stage: Flutter SDK + build web
-# Use latest stable Flutter (includes Dart 3.12+, satisfies >=3.12.0 <4.0.0)
-FROM ghcr.io/cirruslabs/flutter:latest AS builder
+FROM ghcr.io/cirruslabs/flutter:3.24.3 AS builder
 
 WORKDIR /app
 
-# Install curl and add swap for Render's 512MB memory limit
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/* \
-    && dd if=/dev/zero of=/swapfile bs=1M count=1024 \
-    && mkswap /swapfile && swapon /swapfile
-
-# Copy pubspec files first for better caching
+# Copy pubspec files first for better layer caching
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
-# Get dependencies with retry logic (no --enforce-lockfile to allow resolution)
-RUN for i in 1 2 3; do flutter pub get --suppress-analytics && break || sleep 15; done
+# Get dependencies with retry logic
+RUN for i in 1 2 3; do flutter pub get && break || sleep 15; done
 
 # Copy entire project
 COPY NogorCar/ ./
@@ -24,8 +18,9 @@ RUN flutter build web --release
 # Serve stage: nginx
 FROM nginx:alpine
 
+COPY --from=builder /app/build/web /usr/share/nginx/html
+
 # Copy nginx config for SPA routing
-ENV PORT=8080
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8080
