@@ -84,10 +84,11 @@ class _UserMobileText extends StatelessWidget {
       future: FirestoreService.getDoc('users/$uid'),
       builder: (context, snap) {
         final user = snap.data;
-        if (user == null)
+        if (user == null) {
           return Text(
             'uid: ${uid.substring(0, uid.length > 10 ? 10 : uid.length)}…',
           );
+        }
         final mobile = user['mobile'] as String?;
         final blocked = user['blocked'] == true;
         return Text(
