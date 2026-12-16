@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -83,7 +84,10 @@ class _UserMobileText extends StatelessWidget {
       future: FirestoreService.getDoc('users/$uid'),
       builder: (context, snap) {
         final user = snap.data;
-        if (user == null) return Text('uid: ${uid.substring(0, uid.length > 10 ? 10 : uid.length)}…');
+        if (user == null)
+          return Text(
+            'uid: ${uid.substring(0, uid.length > 10 ? 10 : uid.length)}…',
+          );
         final mobile = user['mobile'] as String?;
         final blocked = user['blocked'] == true;
         return Text(
@@ -124,7 +128,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       return EmptyState(
         icon: Icons.lock_outline,
         title: 'অনুমতি নেই',
-        subtitle: 'এই অ্যাকাউন্ট Admin নয়। Admin username/password দিয়ে লগইন করুন।',
+        subtitle:
+            'এই অ্যাকাউন্ট Admin নয়। Admin username/password দিয়ে লগইন করুন।',
         actionLabel: 'Admin Login',
         onAction: () => model.go(AppRoute.adminLogin),
       );
@@ -138,7 +143,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             itemCount: _tabLabels.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) => ChoiceChip(
               label: Text(_tabLabels[i]),
               selected: _tab == i,
@@ -174,19 +179,25 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 }
 
+Query<Map<String, dynamic>> _appsQuery(String type) => FirestoreService.db
+    .collection('applications')
+    .where('type', isEqualTo: type)
+    .orderBy('submittedAt', descending: true)
+    .limit(100);
+
 class _GpsApplicationsTab extends StatelessWidget {
   const _GpsApplicationsTab();
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirestoreService.applicationsByTypeStream('gps'),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _appsQuery('gps').snapshots(),
       builder: (context, snap) {
         if (snap.hasError) {
           return const ErrorRetry(message: 'আবেদন লোড করা যায়নি।');
         }
         if (!snap.hasData) return const SkeletonCardList();
-        final docs = snap.data!;
+        final docs = snap.data!.docs;
         if (docs.isEmpty) {
           return const EmptyState(
             icon: Icons.gps_fixed,
@@ -196,12 +207,13 @@ class _GpsApplicationsTab extends StatelessWidget {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, i) {
-            final app = docs[i];
+            final app = FirestoreService.withId(docs[i]);
             final status = '${app['status'] ?? 'pending'}';
             final submitted = FirestoreService.tsToDate(app['submittedAt']);
-            final overdue = status == 'pending' &&
+            final overdue =
+                status == 'pending' &&
                 submitted != null &&
                 DateTime.now().difference(submitted).inHours >= 24;
             return Card(
@@ -228,8 +240,11 @@ class _GpsApplicationsTab extends StatelessWidget {
                         if (overdue) ...[
                           const SizedBox(width: 6),
                           const Chip(
-                            avatar: Icon(Icons.warning_amber,
-                                size: 15, color: NogorColors.danger),
+                            avatar: Icon(
+                              Icons.warning_amber,
+                              size: 15,
+                              color: NogorColors.danger,
+                            ),
                             label: Text('২৪ ঘণ্টা+'),
                           ),
                         ],
@@ -475,12 +490,16 @@ class _RunDialogState extends State<_RunDialog> {
             if (_devices.isNotEmpty)
               DropdownButtonFormField<String>(
                 initialValue: _deviceId,
-                decoration: const InputDecoration(labelText: 'Device বাছাই করুন'),
+                decoration: const InputDecoration(
+                  labelText: 'Device বাছাই করুন',
+                ),
                 items: _devices
                     .map(
                       (d) => DropdownMenuItem(
                         value: '${d['id']}',
-                        child: Text('${d['name'] ?? d['id']} (${d['status'] ?? ''})'),
+                        child: Text(
+                          '${d['name'] ?? d['id']} (${d['status'] ?? ''})',
+                        ),
                       ),
                     )
                     .toList(),
@@ -569,14 +588,14 @@ class _AuctionTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirestoreService.applicationsByTypeStream('auction'),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _appsQuery('auction').snapshots(),
       builder: (context, snap) {
         if (snap.hasError) {
           return const ErrorRetry(message: 'আবেদন লোড করা যায়নি।');
         }
         if (!snap.hasData) return const SkeletonCardList();
-        final docs = snap.data!;
+        final docs = snap.data!.docs;
         if (docs.isEmpty) {
           return const EmptyState(
             icon: Icons.fact_check_outlined,
@@ -586,9 +605,9 @@ class _AuctionTab extends StatelessWidget {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, i) {
-            final app = docs[i];
+            final app = FirestoreService.withId(docs[i]);
             final status = '${app['status'] ?? 'pending'}';
             final submitted = FirestoreService.tsToDate(app['submittedAt']);
             return Card(
@@ -705,11 +724,7 @@ class _AuctionTab extends StatelessWidget {
 }
 
 class _ActionBtn extends StatelessWidget {
-  const _ActionBtn({
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
+  const _ActionBtn({required this.label, required this.onTap, this.color});
 
   final String label;
   final VoidCallback onTap;
@@ -732,14 +747,18 @@ class _ReferralsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirestoreService.allReferralsStream(),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirestoreService.db
+          .collection('referrals')
+          .orderBy('createdAt', descending: true)
+          .limit(200)
+          .snapshots(),
       builder: (context, snap) {
         if (snap.hasError) {
           return const ErrorRetry(message: 'Referral লোড করা যায়নি।');
         }
         if (!snap.hasData) return const SkeletonCardList();
-        final docs = snap.data!;
+        final docs = snap.data!.docs;
         if (docs.isEmpty) {
           return const EmptyState(
             icon: Icons.card_giftcard_outlined,
@@ -749,9 +768,9 @@ class _ReferralsTab extends StatelessWidget {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, i) {
-            final r = docs[i];
+            final r = FirestoreService.withId(docs[i]);
             final status = '${r['status'] ?? 'pending'}';
             final created = FirestoreService.tsToDate(r['createdAt']);
             final rewardDate = FirestoreService.tsToDate(r['rewardDate']);
@@ -803,12 +822,9 @@ class _ReferralsTab extends StatelessWidget {
                             confirmLabel: 'দেওয়া হয়েছে',
                           );
                           if (!ok || !context.mounted) return;
-                          await _adminCall(
-                            context,
-                            'adminRewardReferral',
-                            {'refId': r['id']},
-                            okMessage: 'পুরস্কার দেওয়া হয়েছে',
-                          );
+                          await _adminCall(context, 'adminRewardReferral', {
+                            'refId': r['id'],
+                          }, okMessage: 'পুরস্কার দেওয়া হয়েছে');
                         },
                       ),
                   ],
@@ -873,12 +889,10 @@ class _UsersTabState extends State<_UsersTab> {
       ),
     );
     if (ok != true || !context.mounted) return;
-    await _adminCall(
-      context,
-      'adminResetPassword',
-      {'uid': user['id'], 'newPassword': ctrl.text},
-      okMessage: 'Password reset করা হয়েছে',
-    );
+    await _adminCall(context, 'adminResetPassword', {
+      'uid': user['id'],
+      'newPassword': ctrl.text,
+    }, okMessage: 'Password reset করা হয়েছে');
     ctrl.dispose();
   }
 
@@ -896,16 +910,20 @@ class _UsersTabState extends State<_UsersTab> {
           ),
         ),
         Expanded(
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: FirestoreService.allUsersStream(),
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirestoreService.db
+                .collection('users')
+                .orderBy('joinDate', descending: true)
+                .limit(200)
+                .snapshots(),
             builder: (context, snap) {
               if (snap.hasError) {
                 return const ErrorRetry(message: 'Users লোড করা যায়নি।');
               }
               if (!snap.hasData) return const SkeletonCardList();
               final q = _searchCtrl.text.trim();
-              final users = snap.data!
-                  
+              final users = snap.data!.docs
+                  .map(FirestoreService.withId)
                   .where(
                     (u) =>
                         q.isEmpty ||
@@ -922,7 +940,7 @@ class _UsersTabState extends State<_UsersTab> {
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 itemCount: users.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, i) {
                   final u = users[i];
                   final blocked = u['blocked'] == true;
@@ -965,7 +983,9 @@ class _UsersTabState extends State<_UsersTab> {
                             children: [
                               _ActionBtn(
                                 label: blocked ? 'Unblock করুন' : 'Block করুন',
-                                color: blocked ? NogorColors.success : NogorColors.danger,
+                                color: blocked
+                                    ? NogorColors.success
+                                    : NogorColors.danger,
                                 onTap: () async {
                                   final ok = await showConfirmDialog(
                                     context,
@@ -1027,8 +1047,12 @@ class _PopupNoticeTab extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('নতুন Popup'),
           ),
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: FirestoreService.allPopupsStream(),
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirestoreService.db
+                .collection('popups')
+                .orderBy('createdAt', descending: true)
+                .limit(20)
+                .snapshots(),
             builder: (context, snap) {
               if (snap.hasError) {
                 return const Text('Popup লোড করা যায়নি।');
@@ -1036,14 +1060,14 @@ class _PopupNoticeTab extends StatelessWidget {
               if (!snap.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final docs = snap.data!;
+              final docs = snap.data!.docs;
               if (docs.isEmpty) return const Text('কোনো Popup নেই।');
               return Column(
                 children: [
                   for (final doc in docs) ...[
                     Builder(
                       builder: (context) {
-                        final p = doc;
+                        final p = FirestoreService.withId(doc);
                         final seen = (p['seenBy'] as List?) ?? const [];
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -1076,22 +1100,28 @@ class _PopupNoticeTab extends StatelessWidget {
         SectionCard(
           title: 'সাম্প্রতিক Notice',
           icon: Icons.notifications_outlined,
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: FirestoreService.allNoticesStream(),
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirestoreService.db
+                .collection('notices')
+                .orderBy('createdAt', descending: true)
+                .limit(20)
+                .snapshots(),
             builder: (context, snap) {
               if (snap.hasError) return const Text('Notice লোড করা যায়নি।');
               if (!snap.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final docs = snap.data!;
+              final docs = snap.data!.docs;
               if (docs.isEmpty) return const Text('কোনো Notice নেই।');
               return Column(
                 children: [
                   for (final doc in docs) ...[
                     Builder(
                       builder: (context) {
-                        final n = doc;
-                        final created = FirestoreService.tsToDate(n['createdAt']);
+                        final n = FirestoreService.withId(doc);
+                        final created = FirestoreService.tsToDate(
+                          n['createdAt'],
+                        );
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text('${n['title'] ?? ''}'),
@@ -1150,7 +1180,8 @@ class _ReminderEditorState extends State<_ReminderEditor> {
   void _seed(Map<String, dynamic>? privateCfg) {
     if (_seeded || privateCfg == null) return;
     _seeded = true;
-    final rt = (privateCfg['reminderText'] as Map?)?.cast<String, dynamic>() ??
+    final rt =
+        (privateCfg['reminderText'] as Map?)?.cast<String, dynamic>() ??
         const {};
     _d7.text = '${rt['d7'] ?? ''}';
     _d3.text = '${rt['d3'] ?? ''}';
@@ -1173,10 +1204,10 @@ class _ReminderEditorState extends State<_ReminderEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Map<String, dynamic>?>(
-      stream: FirestoreService.privateConfigStream(),
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirestoreService.db.doc('config/private').snapshots(),
       builder: (context, snap) {
-        _seed(snap.data);
+        _seed(snap.data?.data());
         return SectionCard(
           title: 'Reminder বার্তা (৭/৩/১ দিন ও মেয়াদ শেষ)',
           icon: Icons.alarm_outlined,
@@ -1189,7 +1220,11 @@ class _ReminderEditorState extends State<_ReminderEditor> {
               const SizedBox(height: 10),
               NogorField(controller: _d1, label: '১ দিন আগে', maxLines: 2),
               const SizedBox(height: 10),
-              NogorField(controller: _d0, label: 'মেয়াদ শেষ (বন্ধের বার্তা)', maxLines: 2),
+              NogorField(
+                controller: _d0,
+                label: 'মেয়াদ শেষ (বন্ধের বার্তা)',
+                maxLines: 2,
+              ),
               const SizedBox(height: 12),
               NogorButton(
                 label: 'Reminder সংরক্ষণ করুন',
@@ -1215,10 +1250,12 @@ class _PopupEditorDialog extends StatefulWidget {
 }
 
 class _PopupEditorDialogState extends State<_PopupEditorDialog> {
-  late final _targetCtrl =
-      TextEditingController(text: '${widget.popup?['target'] ?? 'broadcast'}');
-  late final _textCtrl =
-      TextEditingController(text: '${widget.popup?['text'] ?? ''}');
+  late final _targetCtrl = TextEditingController(
+    text: '${widget.popup?['target'] ?? 'broadcast'}',
+  );
+  late final _textCtrl = TextEditingController(
+    text: '${widget.popup?['text'] ?? ''}',
+  );
   String? _imageUrl;
   bool _on = true;
   bool _busy = false;
@@ -1299,7 +1336,7 @@ class _PopupEditorDialogState extends State<_PopupEditorDialog> {
                   imageUrl: _imageUrl!,
                   height: 140,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1311,11 +1348,7 @@ class _PopupEditorDialogState extends State<_PopupEditorDialog> {
               onPressed: _uploading ? null : _pickImage,
             ),
             const SizedBox(height: 12),
-            NogorField(
-              controller: _textCtrl,
-              label: 'Popup লেখা',
-              maxLines: 4,
-            ),
+            NogorField(controller: _textCtrl, label: 'Popup লেখা', maxLines: 4),
             const SizedBox(height: 8),
             SwitchListTile(
               title: const Text('Popup চালু'),
@@ -1406,7 +1439,10 @@ class _NoticeSenderState extends State<_NoticeSender> {
             initialValue: _target,
             decoration: const InputDecoration(labelText: 'কার কাছে যাবে'),
             items: const [
-              DropdownMenuItem(value: 'broadcast', child: Text('সবার জন্য (Broadcast)')),
+              DropdownMenuItem(
+                value: 'broadcast',
+                child: Text('সবার জন্য (Broadcast)'),
+              ),
               DropdownMenuItem(value: 'user', child: Text('নির্দিষ্ট User')),
             ],
             onChanged: (v) => setState(() => _target = v ?? 'broadcast'),
@@ -1481,8 +1517,9 @@ class _PriceTabState extends State<_PriceTab> {
     _seeded = true;
     _gpsPrice.text = cfg['gpsPrice'] == null ? '' : '${cfg['gpsPrice']}';
     _gpsBkash.text = '${cfg['gpsBkash'] ?? ''}';
-    _auctionPrice.text =
-        cfg['auctionPrice'] == null ? '' : '${cfg['auctionPrice']}';
+    _auctionPrice.text = cfg['auctionPrice'] == null
+        ? ''
+        : '${cfg['auctionPrice']}';
     _auctionBkash.text = '${cfg['auctionBkash'] ?? ''}';
     _whatsapp.text = '${cfg['whatsapp'] ?? ''}';
     _tileUrl.text = '${cfg['tileUrl'] ?? ''}';
@@ -1491,9 +1528,7 @@ class _PriceTabState extends State<_PriceTab> {
     _shareMessage.text = '${cfg['shareMessage'] ?? ''}';
     _adminText.text = '${cfg['adminText'] ?? ''}';
     final imgs = cfg['sliderImages'];
-    _images = imgs is List
-        ? imgs.whereType<String>().toList()
-        : const [];
+    _images = imgs is List ? imgs.whereType<String>().toList() : const [];
   }
 
   num? _parsePrice(String s) {
@@ -1611,7 +1646,7 @@ class _PriceTabState extends State<_PriceTab> {
                               width: 120,
                               height: 80,
                               fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => Container(
+                              errorWidget: (_, _, _) => Container(
                                 width: 120,
                                 height: 80,
                                 color: NogorColors.background,
@@ -1661,7 +1696,10 @@ class _PriceTabState extends State<_PriceTab> {
                 maxLines: 3,
               ),
               const SizedBox(height: 10),
-              NogorField(controller: _tileUrl, label: 'Map Tile URL (খালি হলে OpenStreetMap)'),
+              NogorField(
+                controller: _tileUrl,
+                label: 'Map Tile URL (খালি হলে OpenStreetMap)',
+              ),
               const SizedBox(height: 10),
               NogorField(controller: _termsUrl, label: 'Terms URL'),
               const SizedBox(height: 10),
@@ -1712,8 +1750,11 @@ class _GpsMembersTab extends StatelessWidget {
                 ),
                 if (red)
                   Chip(
-                    avatar: const Icon(Icons.warning_amber,
-                        size: 15, color: NogorColors.danger),
+                    avatar: const Icon(
+                      Icons.warning_amber,
+                      size: 15,
+                      color: NogorColors.danger,
+                    ),
                     label: Text('$days দিন বাকি'),
                     backgroundColor: NogorColors.danger.withValues(alpha: 0.12),
                   )
@@ -1757,15 +1798,20 @@ class _GpsMembersTab extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
-        StreamBuilder<List<Map<String, dynamic>>>(
-          stream: FirestoreService.applicationsByStatusStream('active'),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirestoreService.db
+              .collection('applications')
+              .where('status', isEqualTo: 'active')
+              .orderBy('expiresAt')
+              .limit(200)
+              .snapshots(),
           builder: (context, snap) {
             if (snap.hasError) return const Text('লোড করা যায়নি।');
             if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final apps = snap.data!
-                
+            final apps = snap.data!.docs
+                .map(FirestoreService.withId)
                 .where((a) => a['type'] == 'gps')
                 .toList();
             if (apps.isEmpty) return const Text('Active GPS নেই।');
@@ -1785,15 +1831,20 @@ class _GpsMembersTab extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
-        StreamBuilder<List<Map<String, dynamic>>>(
-          stream: FirestoreService.applicationsByStatusStream('expired'),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirestoreService.db
+              .collection('applications')
+              .where('status', isEqualTo: 'expired')
+              .orderBy('expiresAt', descending: true)
+              .limit(100)
+              .snapshots(),
           builder: (context, snap) {
             if (snap.hasError) return const Text('লোড করা যায়নি।');
             if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final apps = snap.data!
-                
+            final apps = snap.data!.docs
+                .map(FirestoreService.withId)
                 .where((a) => a['type'] == 'gps')
                 .toList();
             if (apps.isEmpty) return const Text('Expired GPS নেই।');
@@ -1899,9 +1950,9 @@ class _ToolsTabState extends State<_ToolsTab> {
         }
       }
       parsed.sort(
-        (a, b) =>
-            ((a['order'] as num?)?.toInt() ?? 0)
-                .compareTo((b['order'] as num?)?.toInt() ?? 0),
+        (a, b) => ((a['order'] as num?)?.toInt() ?? 0).compareTo(
+          (b['order'] as num?)?.toInt() ?? 0,
+        ),
       );
       _tools = parsed;
     } else {
@@ -1924,12 +1975,9 @@ class _ToolsTabState extends State<_ToolsTab> {
         'action': t['action'],
       });
     }
-    final ok = await _adminCall(
-      context,
-      'adminSavePublicConfig',
-      {'gpsTools': cleaned},
-      okMessage: 'GPS Tools সংরক্ষণ করা হয়েছে',
-    );
+    final ok = await _adminCall(context, 'adminSavePublicConfig', {
+      'gpsTools': cleaned,
+    }, okMessage: 'GPS Tools সংরক্ষণ করা হয়েছে');
     if (mounted) setState(() => _busy = false);
     if (ok) return;
   }
@@ -1989,10 +2037,12 @@ class _ToolRowEditor extends StatefulWidget {
 }
 
 class _ToolRowEditorState extends State<_ToolRowEditor> {
-  late final _labelCtrl =
-      TextEditingController(text: '${widget.initial['label'] ?? ''}');
-  late final _iconCtrl =
-      TextEditingController(text: '${widget.initial['icon'] ?? 'widgets'}');
+  late final _labelCtrl = TextEditingController(
+    text: '${widget.initial['label'] ?? ''}',
+  );
+  late final _iconCtrl = TextEditingController(
+    text: '${widget.initial['icon'] ?? 'widgets'}',
+  );
   late bool _on = widget.initial['on'] != false;
   String? _action;
 

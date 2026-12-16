@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -35,7 +36,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         username: _userCtrl.text.trim(),
         password: _passCtrl.text,
       );
-      final isAdmin = await AuthService.isCurrentAdmin();
+      final user = FirebaseAuth.instance.currentUser;
+      final isAdmin = await AuthService.hasAdminClaim(user);
       if (!mounted) return;
       if (!isAdmin) {
         showSnack(context, 'এই অ্যাকাউন্টে Admin অনুমতি নেই', isError: true);
@@ -77,10 +79,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     Text(
                       'Admin Login',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     NogorField(

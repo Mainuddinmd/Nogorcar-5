@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 abstract final class NogorColors {
@@ -13,9 +13,7 @@ abstract final class NogorColors {
 }
 
 ThemeData buildNogorTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: NogorColors.primary,
-  ).copyWith(
+  final scheme = ColorScheme.fromSeed(seedColor: NogorColors.primary).copyWith(
     primary: NogorColors.primary,
     onPrimary: Colors.white,
     secondary: NogorColors.accent,
@@ -26,8 +24,7 @@ ThemeData buildNogorTheme() {
     onError: Colors.white,
   );
 
-  final textTheme = ThemeData.light().textTheme.apply(
-    fontFamily: GoogleFonts.notoSansBengali().fontFamily,
+  final textTheme = GoogleFonts.notoSansBengaliTextTheme().apply(
     bodyColor: NogorColors.text,
     displayColor: NogorColors.text,
   );
@@ -84,11 +81,15 @@ ThemeData buildNogorTheme() {
       fillColor: NogorColors.background,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: NogorColors.muted.withValues(alpha: 0.35)),
+        borderSide: BorderSide(
+          color: NogorColors.muted.withValues(alpha: 0.35),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: NogorColors.muted.withValues(alpha: 0.35)),
+        borderSide: BorderSide(
+          color: NogorColors.muted.withValues(alpha: 0.35),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),

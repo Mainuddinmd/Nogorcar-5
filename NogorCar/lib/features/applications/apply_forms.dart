@@ -1,6 +1,7 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -191,7 +192,8 @@ class _GpsApplyFormScreenState extends _ApplyFormBaseState<GpsApplyFormScreen> {
     }
     final cfg = model.homeConfig;
     final ready =
-        cfg?['gpsPrice'] != null && (cfg?['gpsBkash'] as String?)?.isNotEmpty == true;
+        cfg?['gpsPrice'] != null &&
+        (cfg?['gpsBkash'] as String?)?.isNotEmpty == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -314,7 +316,8 @@ class _AuctionFormScreenState extends _ApplyFormBaseState<AuctionFormScreen> {
       );
     }
     final cfg = model.homeConfig;
-    final ready = cfg?['auctionPrice'] != null &&
+    final ready =
+        cfg?['auctionPrice'] != null &&
         (cfg?['auctionBkash'] as String?)?.isNotEmpty == true;
 
     return ListView(
@@ -393,4 +396,7 @@ class _AuctionFormScreenState extends _ApplyFormBaseState<AuctionFormScreen> {
 }
 
 // Re-exported helper so callers can show function errors uniformly.
-String applyFnError(Object e) => AuthService.fnError(e);
+String applyFnError(Object e) {
+  if (e is FirebaseFunctionsException) return AuthService.fnError(e);
+  return AuthService.fnError(e);
+}

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -7,7 +7,6 @@ import '../../core/services/firestore_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_popups.dart';
-import '../gps/gps_website_screen.dart';
 
 class MyApplicationsScreen extends StatefulWidget {
   const MyApplicationsScreen({super.key});
@@ -54,7 +53,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: apps.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, i) =>
               _ApplicationCard(app: apps[i], model: model),
         );
@@ -75,6 +74,7 @@ class _ApplicationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final submitted = FirestoreService.tsToDate(app['submittedAt']);
+    final expires = FirestoreService.tsToDate(app['expiresAt']);
     final title = _isGps
         ? (app['carName'] as String?) ?? 'GPS Subscription'
         : 'Auction Sheet: ${(app['chassisNumber'] as String?) ?? ''}';
@@ -95,10 +95,9 @@ class _ApplicationCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 StatusChip(status: _status),
@@ -125,8 +124,7 @@ class _ApplicationCard extends StatelessWidget {
             ),
             if (!_isGps)
               _kv('WhatsApp (Sheet যাবে)', '${app['whatsapp'] ?? ''}'),
-            if (submitted != null)
-              _kv('জমার তারিখ', fmtDateTimeBn(submitted)),
+            if (submitted != null) _kv('জমার তারিখ', fmtDateTimeBn(submitted)),
             const SizedBox(height: 4),
             _statusBody(context),
           ],
@@ -135,28 +133,26 @@ class _ApplicationCard extends StatelessWidget {
     );
   }
 
-  Widget _kv(String k, String v) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text('$k: $v'),
-      );
+  Widget _kv(String k, String v) =>
+      Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('$k: $v'));
 
   Widget _infoBox(String text, IconData icon, Color color) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text)),
-          ],
-        ),
-      );
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
 
   Widget _statusBody(BuildContext context) {
     final reason = (app['rejectReason'] as String?) ?? '';
@@ -207,12 +203,6 @@ class _ApplicationCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             _CredentialsBlock(uid: '${app['uid']}'),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => openGpsWebsite(context),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('GPS Website-এ লগইন করুন (autofastgps)'),
-            ),
           ],
         );
       case 'expired':
@@ -253,8 +243,9 @@ class _ApplicationCard extends StatelessWidget {
               label: 'আবার Apply করুন',
               icon: Icons.refresh,
               expand: false,
-              onPressed: () =>
-                  model.go(_isGps ? AppRoute.gpsApplyForm : AppRoute.auctionForm),
+              onPressed: () => model.go(
+                _isGps ? AppRoute.gpsApplyForm : AppRoute.auctionForm,
+              ),
             ),
           ],
         );

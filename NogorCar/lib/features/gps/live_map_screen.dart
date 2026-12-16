@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +14,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_popups.dart';
 import 'gps_login_screen.dart';
-import 'gps_website_screen.dart';
 import 'gps_panels.dart';
 
 /// Status → (label, marker color). Single source for map + panels.
@@ -75,7 +74,12 @@ const List<GpsTool> _defaultTools = [
   GpsTool(key: 'stop', label: 'Stop', icon: 'stop_circle', order: 4),
   GpsTool(key: 'offline', label: 'Offline', icon: 'cloud_off', order: 5),
   GpsTool(key: 'inactive', label: 'Inactive', icon: 'car_crash', order: 6),
-  GpsTool(key: 'never', label: 'Never connected', icon: 'help_outline', order: 7),
+  GpsTool(
+    key: 'never',
+    label: 'Never connected',
+    icon: 'help_outline',
+    order: 7,
+  ),
   GpsTool(key: 'objects', label: 'Objects', icon: 'list', order: 8),
   GpsTool(key: 'events', label: 'Events', icon: 'event_note', order: 9),
   GpsTool(key: 'history', label: 'History', icon: 'history', order: 10),
@@ -184,12 +188,13 @@ IconData iconForName(String name) {
 List<GpsTool> parseTools(Map<String, dynamic>? cfg) {
   final raw = cfg?['gpsTools'];
   if (raw is List && raw.isNotEmpty) {
-    final tools = raw
-        .whereType<Map>()
-        .map(GpsTool.fromMap)
-        .where((t) => t.on && t.key.isNotEmpty)
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final tools =
+        raw
+            .whereType<Map>()
+            .map(GpsTool.fromMap)
+            .where((t) => t.on && t.key.isNotEmpty)
+            .toList()
+          ..sort((a, b) => a.order.compareTo(b.order));
     if (tools.isNotEmpty) return tools;
   }
   return _defaultTools;
@@ -310,9 +315,15 @@ class _LiveMapScreenState extends State<LiveMapScreen>
       return;
     }
     try {
-      final active = await FirestoreService.hasActiveGps(model.uid!);
+      final snap = await FirestoreService.db
+          .collection('applications')
+          .where('uid', isEqualTo: model.uid)
+          .where('type', isEqualTo: 'gps')
+          .where('status', isEqualTo: 'active')
+          .limit(1)
+          .get();
       if (!mounted) return;
-      if (!active) {
+      if (snap.docs.isEmpty) {
         setState(() {
           _loading = false;
           _noSub = true;
@@ -358,10 +369,11 @@ class _LiveMapScreenState extends State<LiveMapScreen>
           _loading = false;
           _timer?.cancel();
         });
-      } else if (e is ApiException && e.code == 'permission-denied') {
+      } else if (e is FirebaseFunctionsException &&
+          e.code == 'permission-denied') {
         setState(() {
           _noSub = true;
-          _noSubMessage = e.message.isNotEmpty ? e.message : 'GPS-এর মেয়াদ শেষ';
+          _noSubMessage = e.message ?? 'GPS-এর মেয়াদ শেষ';
           _loading = false;
           _timer?.cancel();
         });
@@ -377,7 +389,9 @@ class _LiveMapScreenState extends State<LiveMapScreen>
   }
 
   List<Map<String, dynamic>> get _matching => _devices
-      .where((d) => _filter == 'all' || '${d['status'] ?? 'unknown'}' == _filter)
+      .where(
+        (d) => _filter == 'all' || '${d['status'] ?? 'unknown'}' == _filter,
+      )
       .toList();
 
   Map<String, dynamic>? get _selected {
@@ -398,11 +412,14 @@ class _LiveMapScreenState extends State<LiveMapScreen>
       try {
         _mapController.move(LatLng(lat, lng), _mapController.camera.zoom);
       } catch (_) {}
-      _service.addressOf(lat, lng).then((addr) {
-        if (mounted && _selectedId == deviceIdOf(d)) {
-          setState(() => _selectedAddress = addr);
-        }
-      }).catchError((_) {});
+      _service
+          .addressOf(lat, lng)
+          .then((addr) {
+            if (mounted && _selectedId == deviceIdOf(d)) {
+              setState(() => _selectedAddress = addr);
+            }
+          })
+          .catchError((_) {});
     }
   }
 
@@ -618,7 +635,10 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                   backgroundColor: meta.color.withValues(alpha: 0.15),
                   label: Text(
                     meta.label,
-                    style: TextStyle(color: meta.color, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: meta.color,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -634,7 +654,10 @@ class _LiveMapScreenState extends State<LiveMapScreen>
               '${lastUpdate != null && lastUpdate.isNotEmpty ? ' • শেষ update: $lastUpdate' : ''}',
             ),
             if (lat != null && lng != null)
-              Text('অবস্থান: $lat, $lng', style: const TextStyle(color: NogorColors.muted)),
+              Text(
+                'অবস্থান: $lat, $lng',
+                style: const TextStyle(color: NogorColors.muted),
+              ),
             Text(
               _selectedAddress == null
                   ? 'ঠিকানা লোড হচ্ছে…'
@@ -704,7 +727,8 @@ class _LiveMapScreenState extends State<LiveMapScreen>
   Widget _bottomNav(AppModel model, bool isMobile) {
     if (!isMobile) return const SizedBox.shrink();
     Widget item(String key, IconData icon, String label, VoidCallback onTap) {
-      final active = (key == 'map' && _view == 'map') ||
+      final active =
+          (key == 'map' && _view == 'map') ||
           (key == 'dashboard' && _view == 'dashboard');
       final color = active ? NogorColors.primary : NogorColors.muted;
       return Expanded(
@@ -776,33 +800,19 @@ class _LiveMapScreenState extends State<LiveMapScreen>
     if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_noSub) {
-      body = Column(
-        children: [
-          Expanded(
-            child: EmptyState(
-              icon: Icons.gps_off_outlined,
-              title: 'GPS সাবস্ক্রিপশন নেই',
-              subtitle: _noSubMessage ?? 'GPS চালু করতে আবেদন করুন।',
-              actionLabel: model.isLoggedIn ? 'GPS Apply করুন' : 'লগইন করুন',
-              onAction: () async {
-                if (!model.isLoggedIn) {
-                  model.pendingAction = PendingAction.goGps;
-                  await showRegistrationPopup(context, model: model);
-                } else {
-                  model.go(AppRoute.gpsApplyForm);
-                }
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: OutlinedButton.icon(
-              onPressed: () => openGpsWebsite(context),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('GPS Website-এ লগইন করুন (autofastgps)'),
-            ),
-          ),
-        ],
+      body = EmptyState(
+        icon: Icons.gps_off_outlined,
+        title: 'GPS সাবস্ক্রিপশন নেই',
+        subtitle: _noSubMessage ?? 'GPS চালু করতে আবেদন করুন।',
+        actionLabel: model.isLoggedIn ? 'GPS Apply করুন' : 'লগইন করুন',
+        onAction: () async {
+          if (!model.isLoggedIn) {
+            model.pendingAction = PendingAction.goGps;
+            await showRegistrationPopup(context, model: model);
+          } else {
+            model.go(AppRoute.gpsApplyForm);
+          }
+        },
       );
     } else if (_needLogin) {
       body = GpsLoginForm(
@@ -900,7 +910,7 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                       initialZoom: 12,
                       minZoom: 3,
                       maxZoom: 19,
-                      onTap: (_, __) {
+                      onTap: (_, _) {
                         if (_selectedId != null) {
                           setState(() => _selectedId = null);
                         }
@@ -988,8 +998,7 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                                                     _filter == t.key &&
                                                     _panel == null) ||
                                                 (_panel != null &&
-                                                    _panel ==
-                                                        _panelKeyFor(t))
+                                                    _panel == _panelKeyFor(t))
                                             ? NogorColors.primary
                                             : NogorColors.surface,
                                       ),
@@ -1001,8 +1010,7 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                                                     _filter == t.key &&
                                                     _panel == null) ||
                                                 (_panel != null &&
-                                                    _panel ==
-                                                        _panelKeyFor(t))
+                                                    _panel == _panelKeyFor(t))
                                             ? Colors.white
                                             : NogorColors.text,
                                       ),
@@ -1047,7 +1055,9 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                             decoration: BoxDecoration(
                               border: Border(
                                 bottom: BorderSide(
-                                  color: NogorColors.muted.withValues(alpha: 0.2),
+                                  color: NogorColors.muted.withValues(
+                                    alpha: 0.2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1065,7 +1075,8 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                                 IconButton(
                                   tooltip: 'বন্ধ করুন',
                                   icon: const Icon(Icons.close),
-                                  onPressed: () => setState(() => _panel = null),
+                                  onPressed: () =>
+                                      setState(() => _panel = null),
                                 ),
                               ],
                             ),
@@ -1133,8 +1144,10 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                               ],
                             ),
                             Padding(
-                              padding:
-                                  const EdgeInsets.only(left: 12, right: 4),
+                              padding: const EdgeInsets.only(
+                                left: 12,
+                                right: 4,
+                              ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(

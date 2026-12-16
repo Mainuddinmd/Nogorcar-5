@@ -1,4 +1,5 @@
 /// Shared constants and formats for NogorCar.
+library;
 
 final RegExp mobileRe = RegExp(r'^01\d{9}$');
 final RegExp txnRe = RegExp(r'^[A-Za-z0-9]{6,20}$');
@@ -19,25 +20,10 @@ const String kReferralBaseUrl = 'https://nogorcar.web.app/';
 /// (Firebase console → Project settings → Cloud Messaging → Web Push certificates)
 const String kWebVapidKey = String.fromEnvironment('FCM_VAPID_KEY');
 
-// Supabase backend (migrated from Firebase). The publishable key is safe to
-// ship in the client; the secret key must NEVER appear here — it lives only
-// in Edge Function secrets. Override per-build with --dart-define.
-const String kSupabaseUrl = String.fromEnvironment(
-  'SUPABASE_URL',
-  defaultValue: 'https://cqamonkypzwkhjrvjyni.supabase.co',
-);
-
-const String kSupabasePublishableKey = String.fromEnvironment(
-  'SUPABASE_PUBLISHABLE_KEY',
-  defaultValue: 'sb_publishable_4sVcdHaywGaiKBFkATFRuA_kCIX44pT',
-);
+const String kFunctionsRegion = 'us-central1';
 
 /// Fallback tile URL when config/public.tileUrl is empty.
 const String kDefaultTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-/// Third-party GPS provider website (user/admin login with the
-/// admin-assigned GPS credentials).
-const String kGpsWebsiteUrl = 'https://gps.autofastgps.com/objects';
 
 const Map<String, String> kStatusBn = {
   'pending': 'Pending',

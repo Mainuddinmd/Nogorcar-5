@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_model.dart';
 import '../../core/constants.dart';
@@ -94,13 +94,10 @@ Future<void> showUnseenPopup(
                   imageUrl: imageUrl,
                   height: 180,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
-            if (text.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(text),
-            ],
+            if (text.isNotEmpty) ...[const SizedBox(height: 12), Text(text)],
           ],
         ),
       ),
@@ -239,7 +236,8 @@ class _RegistrationDialogState extends State<_RegistrationDialog> {
                 items: kProfessions
                     .map((p) => DropdownMenuItem(value: p, child: Text(p)))
                     .toList(),
-                onChanged: (v) => setState(() => _profession = v ?? _profession),
+                onChanged: (v) =>
+                    setState(() => _profession = v ?? _profession),
               ),
               const SizedBox(height: 12),
               PasswordField(

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/constants.dart';
@@ -15,9 +15,9 @@ Future<void> openGpsWebsite(BuildContext context) async {
     return;
   }
   if (!context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const GpsWebsiteScreen()),
-  );
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const GpsWebsiteScreen()));
 }
 
 class GpsWebsiteScreen extends StatefulWidget {
@@ -32,176 +32,103 @@ class _GpsWebsiteScreenState extends State<GpsWebsiteScreen> {
   int _progress = 0;
   String? _error;
 
-  /// Layout fix injected on every page finish (the <style> persists
-  /// across the site's in-page navigation):
-  /// 1. Hide the site's top navbar (#header / .main-navbar) completely
-  ///    and remove the space reserved for it (body padding-top and
-  ///    .content margin-top), so the main content starts at the very
-  ///    top with no empty gap.
-  /// 2. Hide the left vertical menu rail (#sidebarMenu — Reports,
-  ///    Send command, Show point, Show address, Maintenance,
-  ///    Sharing, Setup) completely, and center the always-visible
-  ///    status/objects panel (#sidebar: status counters, Objects/
-  ///    Events/History tabs, search, object list) centered on
-  ///    screen — desktop/web: both axes (top:50% +
-  ///    translate(-50%,-50%), height capped to the viewport);
-  ///    mobile app (<768px): full-screen fit (100vw × 100%,
-  ///    square edges) — with .content's left reserve removed.
-  ///    The panel stays visible, interactive and API-connected:
-  ///    live counters/objects/search/tabs load from the site's
-  ///    API, and a top pill shows a loading state plus a
-  ///    tap-to-reload error state if the object list never arrives.
-  /// 3. On app-shell pages only (header/navbar present), pin
-  ///    .content to the full viewport height starting at the very
-  ///    top (header hidden)
-  ///    and lock page-level scrolling — internal panels keep their
-  ///    own scrolling, so there is no page-level horizontal/
-  ///    vertical drag on mobile or desktop widths. Non-shell
-  ///    pages (e.g. login) are untouched.
-  /// 4. Add a centered floating bottom navbar with a Dashboard
-  ///    button. Clicking it loads the site's Dashboard through the
-  ///    site's own authenticated session/API (its dashboard init +
-  ///    in-page dashboard link), with a spinner while loading and a
-  ///    tap-to-retry error pill on failure. The bar is centered and
-  ///    safe-area aware, so it sits correctly on desktop and mobile
-  ///    with no overflow.
-  /// 5. Locked viewport (app-shell pages): html/body are fixed to
-  ///    the inset-0 viewport at 100dvh (100vh fallback) with
-  ///    overflow hidden and overscroll-behavior none, so the outer
-  ///    screen cannot drag, pan, bounce or overscroll; the viewport
-  ///    meta is locked without user scaling and iOS gesturestart
-  ///    (page pinch-zoom) is blocked. Only inner areas (the object
-  ///    list / tab panes) scroll, with overscroll containment.
-  ///    All panels, status cards, tabs, search, Dashboard button
-  ///    and live API behaviour are unchanged.
-  /// No URLs, forms or API calls are rewritten, so the site's API
-  /// connection stays intact.
-  static const String _layoutJs = """
+  /// Provider-site UI cleanup injected on every page finish (CSS-only
+  /// for layout; the Dashboard button triggers the site's own
+  /// dashboard via its rail item, so data still loads through the
+  /// site's own API/session — connection untouched):
+  /// 1. Hide the top navbar/logo bar (#header/.main-navbar) and pull
+  ///    the content up (no empty strip at the top).
+  /// 2. Hide the vertical sidebar completely (#sidebarMenu rail +
+  ///    #sidebar panel) and reset .content's 85px left reserve so the
+  ///    map/view is full-width with no gap.
+  /// 3. Hide the device-info widget (.widget-device: Address/Time/
+  ///    Stop duration/Driver rows), the Sensors widget
+  ///    (.widget-sensors) and the Services widget (.widget-services).
+  ///    All three are siblings inside .widgets-content, so display:none
+  ///    removes them from flow — the remaining widgets collapse up
+  ///    with no empty gap, scroll or overflow.
+  /// 4. Add a centered floating bottom navbar with a Dashboard button.
+  ///    Clicking it activates the site's own dashboard rail item
+  ///    (app.dashboard.init()), showing spinner + disabled state while
+  ///    the site loads dashboard data, a success state when the
+  ///    dashboard appears, and an inline retry message on failure.
+  static const String _dashboardUiJs = """
 (function(){try{
-var id='nc-gps-layout';
-if(document.getElementById(id))return;
-var s=document.createElement('style');
-s.id=id;
-var shell=!!document.querySelector('#header,.main-navbar');
-var css='#header,.main-navbar{display:none!important}'
-+'#sidebarMenu{display:none!important}'
-+'#sidebar{left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:94vw!important;margin-left:0!important}'
-+'body{padding-top:0!important;margin-top:0!important}'
-+'.content{margin-top:0!important;margin-left:0!important}';
-if(shell){
-css+='.content{height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;overscroll-behavior:none!important}'
-+'@media (max-width:767px){#sidebar{width:100vw!important;max-width:100vw!important;top:0!important;height:100%!important;max-height:100%!important;border-radius:0!important}}'
-+'@media (min-width:768px){#sidebar{top:50%!important;transform:translate(-50%,-50%)!important;max-height:calc(100vh - 32px)!important;max-height:calc(100dvh - 32px)!important}}'
-+'html,body{position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;height:100dvh!important;max-width:100%!important;overflow:hidden!important;overscroll-behavior:none!important;-webkit-touch-callout:none!important}'
-+'#sidebar .tab-pane-body,#sidebar .sidebar-content{overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}';
-}
-css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(15,23,42,0.94);border-radius:999px;padding:7px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}'
-+'#nc-dash-btn{display:flex;align-items:center;gap:9px;background:#E52D27;color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:15px;font-weight:800;cursor:pointer;letter-spacing:0.2px;font-family:inherit}'
+var sid='nc-dashboard-ui';
+var st=document.getElementById(sid);
+if(!st){
+st=document.createElement('style');
+st.id=sid;
+st.textContent='#header,.main-navbar{display:none!important}'
++'#sidebarMenu,#sidebar{display:none!important}'
++'#widgets .widget-device,#widgets .widget-sensors,#widgets .widget-services{display:none!important}'
++'.content{margin-left:0!important;margin-top:0!important}'
++'body{padding-top:0!important}'
++'html,body{max-width:100%!important;overflow-x:hidden!important}'
++'#nc-bottomnav{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:10001;display:flex;justify-content:center;pointer-events:none;padding:0 12px}'
++'#nc-bottomnav .nc-inner{pointer-events:auto;display:flex;align-items:center;gap:10px;background:rgba(20,36,79,0.96);border-radius:999px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.38);max-width:100%}'
++'#nc-dash-btn{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:11px 22px;font-size:15px;font-weight:700;color:#ffffff;background:#2563eb;cursor:pointer;font-family:inherit;white-space:nowrap}'
 +'#nc-dash-btn:active{transform:scale(0.97)}'
-+'#nc-dash-btn svg{display:block}'
-+'.nc-spin{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,0.35);border-top-color:#fff;animation:ncspin 0.7s linear infinite}'
++'#nc-dash-btn:disabled{opacity:0.65;cursor:wait}'
++'#nc-dash-btn.nc-active{background:#16a34a}'
++'#nc-dash-msg{color:#fecaca;font-size:12px;max-width:44vw;line-height:1.25}'
++'#nc-dash-msg:empty{display:none}'
++'.nc-spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);border-top-color:#ffffff;animation:ncspin 0.7s linear infinite;display:inline-block}'
 +'@keyframes ncspin{to{transform:rotate(360deg)}}'
-+'#nc-dash-error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:99999;background:#DC2626;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.35);display:none;cursor:pointer;max-width:92vw;text-align:center;font-family:inherit}'
-+'#nc-data-pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:99999;background:rgba(15,23,42,0.92);color:#fff;padding:8px 16px;border-radius:999px;font-size:12.5px;font-weight:700;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,0.3);max-width:92vw;text-align:center}'
-+'#nc-data-pill.nc-err{background:#DC2626;cursor:pointer}';
-s.textContent=css;
-(document.head||document.documentElement).appendChild(s);
-try{
-var mv=document.querySelector('meta[name="viewport"]');
-if(!mv){mv=document.createElement('meta');mv.setAttribute('name','viewport');(document.head||document.documentElement).appendChild(mv);}
-mv.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
-}catch(err2){}
-document.addEventListener('gesturestart',function(e){e.preventDefault();},{passive:false});
-
-var ICON='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
-function showError(btn){
-var e=document.getElementById('nc-dash-error');
-if(!e){
-e=document.createElement('div');e.id='nc-dash-error';
-e.textContent='Dashboard লোড করা যায়নি। আবার চেষ্টা করতে tap করুন।';
-document.body.appendChild(e);
-e.addEventListener('click',function(){
-e.style.display='none';
-var b=document.getElementById('nc-dash-btn');
-if(b)loadDashboard(b);
-});
-}
-e.style.display='block';
-setTimeout(function(){e.style.display='none';},5000);
-}
-function setLoading(btn,on){
-var label=btn.querySelector('.nc-label');
-if(on){
-btn.dataset.loading='1';
-if(!btn.querySelector('.nc-spin')){
-var sp=document.createElement('span');sp.className='nc-spin';
-btn.insertBefore(sp,btn.firstChild);
-}
-if(label)label.textContent='Loading…';
-}else{
-delete btn.dataset.loading;
-var sp=btn.querySelector('.nc-spin');
-if(sp)sp.remove();
-if(label)label.textContent='Dashboard';
-}
-}
-function loadDashboard(btn){
-if(btn.dataset.loading)return;
-setLoading(btn,true);
-var done=false;
-function finish(ok){
-if(done)return;done=true;
-setLoading(btn,false);
-if(!ok)showError(btn);
-}
-try{
-if(window.app&&app.dashboard&&typeof app.dashboard.init==='function'){
-app.dashboard.init();
-}
-}catch(err){}
-var link=document.querySelector('#sidebarMenuInner a[href*="/dashboard"],#sidebarMenu a[href*="/dashboard"]');
-if(link){try{link.click();}catch(err){}}
-var tries=0;
-var iv=setInterval(function(){
-tries++;
-var dash=document.getElementById('dashboard');
-var ready=false;
-if(dash){
-var cs=getComputedStyle(dash);
-ready=cs.display!=='none'&&cs.visibility!=='hidden'&&dash.offsetParent!==null;
-}
-if(ready){clearInterval(iv);finish(true);}
-else if(tries>=40){clearInterval(iv);finish(false);}
-},250);
++'#dashboard{padding-top:0!important}'
++'#dashboard .container{width:96%!important;max-width:1200px!important;margin-left:auto!important;margin-right:auto!important}';
+(document.head||document.documentElement).appendChild(st);
 }
 if(!document.getElementById('nc-bottomnav')){
 var bar=document.createElement('div');
 bar.id='nc-bottomnav';
-bar.innerHTML='<button id="nc-dash-btn" type="button">'+ICON+'<span class="nc-label">Dashboard</span></button>';
-document.body.appendChild(bar);
-bar.querySelector('#nc-dash-btn').addEventListener('click',function(){
-loadDashboard(this);
+bar.innerHTML='<div class="nc-inner"><button id="nc-dash-btn" type="button"><span class="nc-spin" hidden></span><svg class="nc-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nc-lbl">Dashboard</span></button><div id="nc-dash-msg" role="status"></div></div>';
+(document.body||document.documentElement).appendChild(bar);
+}
+var btn=document.getElementById('nc-dash-btn');
+if(btn&&!btn.dataset.ncBound){
+btn.dataset.ncBound='1';
+btn.addEventListener('click',function(){
+var msg=document.getElementById('nc-dash-msg');
+var lbl=btn.querySelector('.nc-lbl');
+var ico=btn.querySelector('.nc-ico');
+var spin=btn.querySelector('.nc-spin');
+var target=document.querySelector('#sidebarMenuInner a[href*="/dashboard"]')||document.querySelector('a .icon.dashboard');
+if(!target){if(msg)msg.textContent='Dashboard পাওয়া যায়নি — পেজ রিলোড করুন';return;}
+btn.disabled=true;
+btn.classList.remove('nc-active');
+if(lbl)lbl.textContent='লোড হচ্ছে…';
+if(ico)ico.style.display='none';
+if(spin)spin.hidden=false;
+if(msg)msg.textContent='';
+try{target.click();}catch(e){}
+var tries=0;
+var t=setInterval(function(){
+tries++;
+var d=document.querySelector('#dashboard');
+var vis=false,loaded=false;
+if(d){
+var cs=getComputedStyle(d);
+vis=cs.display!=='none'&&cs.visibility!=='hidden';
+loaded=!!d.querySelector('.dashboard-block,.panel,.container');
+}
+if(vis&&loaded){
+clearInterval(t);
+btn.disabled=false;
+btn.classList.add('nc-active');
+if(lbl)lbl.textContent='Dashboard';
+if(ico)ico.style.display='';
+if(spin)spin.hidden=true;
+}else if(tries>=50){
+clearInterval(t);
+btn.disabled=false;
+if(lbl)lbl.textContent='Dashboard';
+if(ico)ico.style.display='';
+if(spin)spin.hidden=true;
+if(msg)msg.textContent='লোড ব্যর্থ হয়েছে — আবার চেষ্টা করুন';
+}
+},200);
 });
-}
-if(shell&&document.getElementById('ajax-items')&&!document.getElementById('nc-data-pill')){
-var pill=document.createElement('div');
-pill.id='nc-data-pill';
-pill.textContent='অবজেক্ট লোড হচ্ছে…';
-document.body.appendChild(pill);
-var ptries=0;
-var piv=setInterval(function(){
-ptries++;
-var box=document.getElementById('ajax-items');
-if(box&&box.children.length>0){
-clearInterval(piv);
-pill.remove();
-}else if(ptries>=30){
-clearInterval(piv);
-pill.textContent='ডেটা লোড করা যায়নি। আবার চেষ্টা করতে tap করুন।';
-pill.className='nc-err';
-pill.addEventListener('click',function(){location.reload();});
-}
-},500);
 }
 }catch(e){}})();
 """;
@@ -220,7 +147,7 @@ pill.addEventListener('click',function(){location.reload();});
             if (mounted) setState(() => _error = null);
           },
           onPageFinished: (_) {
-            _controller.runJavaScript(_layoutJs);
+            _controller.runJavaScript(_dashboardUiJs);
           },
           onWebResourceError: (e) {
             if (mounted) {
@@ -288,9 +215,7 @@ pill.addEventListener('click',function(){location.reload();});
                         expand: false,
                         onPressed: () {
                           setState(() => _error = null);
-                          _controller.loadRequest(
-                            Uri.parse(kGpsWebsiteUrl),
-                          );
+                          _controller.loadRequest(Uri.parse(kGpsWebsiteUrl));
                         },
                       ),
                     ],

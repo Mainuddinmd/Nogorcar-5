@@ -1,15 +1,14 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_model.dart';
-import 'core/constants.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/firestore_service.dart';
 import 'core/services/notification_service.dart';
@@ -28,19 +27,6 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Backend is Supabase (Auth + Postgres + Edge Functions). Firebase is
-  // initialized best-effort only for FCM push; the app runs without it.
-  var backendReady = true;
-  try {
-    await Supabase.initialize(
-      url: kSupabaseUrl,
-      publishableKey: kSupabasePublishableKey,
-    );
-  } catch (e) {
-    backendReady = false;
-    debugPrint('Supabase init failed: $e');
-  }
-
   var firebaseReady = true;
   try {
     await Firebase.initializeApp(
@@ -48,7 +34,7 @@ Future<void> main() async {
     );
   } catch (e) {
     firebaseReady = false;
-    debugPrint('Firebase init failed (push disabled): $e');
+    debugPrint('Firebase init failed (run: flutterfire configure): $e');
   }
 
   if (firebaseReady) {
@@ -72,19 +58,19 @@ Future<void> main() async {
   }
 
   runApp(
-    MainApp(backendReady: backendReady, refCode: refCode, refTag: refTag),
+    MainApp(firebaseReady: firebaseReady, refCode: refCode, refTag: refTag),
   );
 }
 
 class MainApp extends StatefulWidget {
   const MainApp({
     super.key,
-    required this.backendReady,
+    required this.firebaseReady,
     this.refCode,
     this.refTag,
   });
 
-  final bool backendReady;
+  final bool firebaseReady;
   final String? refCode;
   final String? refTag;
 
@@ -97,7 +83,7 @@ class _MainAppState extends State<MainApp> {
   StreamSubscription<Map<String, dynamic>>? _configSub;
   StreamSubscription<Map<String, dynamic>?>? _userSub;
   StreamSubscription<List<Map<String, dynamic>>>? _noticesSub;
-  StreamSubscription<AuthState>? _authSub;
+  StreamSubscription<User?>? _authSub;
 
   @override
   void initState() {
@@ -108,7 +94,7 @@ class _MainAppState extends State<MainApp> {
       _restoreReferralCapture();
     }
 
-    if (!widget.backendReady) {
+    if (!widget.firebaseReady) {
       _model.setAuthReady();
       return;
     }
@@ -132,9 +118,11 @@ class _MainAppState extends State<MainApp> {
   }
 
   void _listenConfig() {
-    FirestoreService.loadCachedConfig().then((cached) {
-      if (cached != null) _model.setHomeConfig(cached);
-    }).catchError((_) {});
+    FirestoreService.loadCachedConfig()
+        .then((cached) {
+          if (cached != null) _model.setHomeConfig(cached);
+        })
+        .catchError((_) {});
     _configSub = FirestoreService.configStream().listen(
       (cfg) {
         _model.setHomeConfig(cfg);
@@ -147,34 +135,31 @@ class _MainAppState extends State<MainApp> {
   }
 
   void _listenAuth() {
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((
-      data,
-    ) async {
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) async {
       await _userSub?.cancel();
       _userSub = null;
       await _noticesSub?.cancel();
       _noticesSub = null;
 
-      final user = data.session?.user;
       if (user == null) {
         _model.clearSession();
         _model.setAuthReady();
         return;
       }
 
-      final uid = user.id;
-      final isAdmin = await AuthService.isCurrentAdmin();
+      final uid = user.uid;
+      final isAdmin = await AuthService.hasAdminClaim(user);
 
       _userSub = FirestoreService.userStream(uid).listen(
-        (profile) {
-          if (profile != null && profile['blocked'] == true && !isAdmin) {
-            // Blocked user: sign out locally (server enforces too).
-            AuthService.signOutLocal();
+        (data) {
+          if (data != null && data['blocked'] == true && !isAdmin) {
+            // Blocked user: sessions are revoked server-side too.
+            FirebaseAuth.instance.signOut();
             _model.clearSession();
             _model.setAuthReady();
             return;
           }
-          _model.setSession(sessionUid: uid, data: profile, admin: isAdmin);
+          _model.setSession(sessionUid: uid, data: data, admin: isAdmin);
           _model.setAuthReady();
         },
         onError: (Object _) {
@@ -184,9 +169,7 @@ class _MainAppState extends State<MainApp> {
       );
 
       _noticesSub = FirestoreService.noticesStream(uid).listen(
-        (list) => _model.setUnread(
-          FirestoreService.unreadCountOf(list, uid),
-        ),
+        (list) => _model.setUnread(FirestoreService.unreadCountOf(list, uid)),
         onError: (Object _) {},
       );
     });
@@ -209,16 +192,16 @@ class _MainAppState extends State<MainApp> {
         title: 'NogorCar',
         debugShowCheckedModeBanner: false,
         theme: buildNogorTheme(),
-        home: _RootShell(backendReady: widget.backendReady),
+        home: _RootShell(firebaseReady: widget.firebaseReady),
       ),
     );
   }
 }
 
 class _RootShell extends StatelessWidget {
-  const _RootShell({required this.backendReady});
+  const _RootShell({required this.firebaseReady});
 
-  final bool backendReady;
+  final bool firebaseReady;
 
   String _navKeyFor(AppRoute route) {
     switch (route) {
@@ -245,12 +228,12 @@ class _RootShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
 
-    if (!backendReady) {
+    if (!firebaseReady) {
       return const Scaffold(
         body: EmptyState(
           icon: Icons.cloud_off_outlined,
-          title: 'সার্ভার কনফিগার করা হয়নি',
-          subtitle: 'Supabase সেটআপ সম্পন্ন করে অ্যাপটি আবার শুরু করুন।',
+          title: 'Firebase কনফিগার করা হয়নি',
+          subtitle: 'flutterfire configure চালিয়ে অ্যাপটি আবার শুরু করুন।',
         ),
       );
     }

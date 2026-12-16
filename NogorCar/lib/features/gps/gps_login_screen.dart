@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -40,12 +40,8 @@ class _GpsLoginFormState extends State<GpsLoginForm> {
       try {
         final creds = await FirestoreService.getDoc('gps_credentials/$uid');
         final username = creds?['username'] as String?;
-        final password = creds?['password'] as String?;
         if (mounted && username != null && username.isNotEmpty) {
           _userCtrl.text = username;
-        }
-        if (mounted && password != null && password.isNotEmpty) {
-          _passCtrl.text = password;
         }
       } catch (_) {
         // prefill is best-effort
@@ -105,10 +101,9 @@ class _GpsLoginFormState extends State<GpsLoginForm> {
                     Text(
                       'GPS লগইন',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     const Text(

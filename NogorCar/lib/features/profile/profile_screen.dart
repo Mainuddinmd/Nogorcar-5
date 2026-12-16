@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -140,9 +141,7 @@ class ProfileMenuScreen extends StatelessWidget {
                     children: [
                       Text(
                         name,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
+                        style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       Text(
@@ -192,14 +191,19 @@ class ProfileMenuScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              StreamBuilder<List<Map<String, dynamic>>>(
-                stream: FirestoreService.myReferralsStream(uid),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: FirestoreService.db
+                    .collection('referrals')
+                    .where('referrerUid', isEqualTo: uid)
+                    .orderBy('createdAt', descending: true)
+                    .snapshots(),
                 builder: (context, snap) {
-                  final docs = snap.data ?? const [];
-                  int count(String s) =>
-                      docs.where((d) => d['status'] == s).length;
+                  final docs = snap.data?.docs ?? const [];
+                  int count(String s) => docs
+                      .where((d) => (d.data()['status'] as String?) == s)
+                      .length;
                   final rewarded = docs
-                      .where((d) => d['rewardGiven'] == true)
+                      .where((d) => d.data()['rewardGiven'] == true)
                       .length;
                   return Wrap(
                     spacing: 8,
@@ -228,10 +232,10 @@ class ProfileMenuScreen extends StatelessWidget {
                       onPressed: code.isEmpty
                           ? null
                           : () => shareViaSheet(
-                                context,
-                                referralMessage(model.homeConfig, code, 'gps'),
-                                subject: 'NogorCar GPS',
-                              ),
+                              context,
+                              referralMessage(model.homeConfig, code, 'gps'),
+                              subject: 'NogorCar GPS',
+                            ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -244,14 +248,14 @@ class ProfileMenuScreen extends StatelessWidget {
                       onPressed: code.isEmpty
                           ? null
                           : () => shareViaSheet(
-                                context,
-                                referralMessage(
-                                  model.homeConfig,
-                                  code,
-                                  'auction',
-                                ),
-                                subject: 'NogorCar Auction',
+                              context,
+                              referralMessage(
+                                model.homeConfig,
+                                code,
+                                'auction',
                               ),
+                              subject: 'NogorCar Auction',
+                            ),
                     ),
                   ),
                 ],
@@ -291,20 +295,15 @@ class ProfileMenuScreen extends StatelessWidget {
                 ),
                 onTap: () => model.go(AppRoute.notices),
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Admin Panel'),
-                subtitle: model.isAdmin
-                    ? null
-                    : const Text('Admin লগইন করে Panel খুলুন'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => model.go(
-                  model.isAdmin
-                      ? AppRoute.adminPanel
-                      : AppRoute.adminLogin,
+              if (model.isAdmin) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.admin_panel_settings_outlined),
+                  title: const Text('Admin Panel'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => model.go(AppRoute.adminPanel),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -322,7 +321,8 @@ class ProfileMenuScreen extends StatelessWidget {
                   final ok = await showConfirmDialog(
                     context,
                     title: 'Logout করবেন?',
-                    body: 'সব ডিভাইস থেকে লগআউট হবে এবং GPS session বন্ধ হয়ে যাবে।',
+                    body:
+                        'সব ডিভাইস থেকে লগআউট হবে এবং GPS session বন্ধ হয়ে যাবে।',
                     confirmLabel: 'Logout',
                     danger: true,
                   );
@@ -386,8 +386,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     _nameCtrl.text = (user['name'] as String?) ?? '';
     _mobileCtrl.text = (user['mobile'] as String?) ?? '';
     final p = user['profession'] as String?;
-    _profession =
-        (p != null && kProfessions.contains(p)) ? p : kProfessions.first;
+    _profession = (p != null && kProfessions.contains(p))
+        ? p
+        : kProfessions.first;
   }
 
   Future<void> _saveProfile() async {
@@ -412,7 +413,11 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     final oldPw = _oldPassCtrl.text;
     final newPw = _newPassCtrl.text;
     if (oldPw.isEmpty || newPw.length < 6) {
-      showSnack(context, 'সঠিক Password দিন (নতুনটি কমপক্ষে ৬ অক্ষর)', isError: true);
+      showSnack(
+        context,
+        'সঠিক Password দিন (নতুনটি কমপক্ষে ৬ অক্ষর)',
+        isError: true,
+      );
       return;
     }
     if (newPw != _confirmPassCtrl.text) {
@@ -595,7 +600,7 @@ class NoticesScreen extends StatelessWidget {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: notices.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, i) {
             final n = notices[i];
             final readBy = (n['readBy'] as List?) ?? const [];
@@ -628,7 +633,7 @@ class NoticesScreen extends StatelessWidget {
                           height: 140,
                           width: double.infinity,
                           fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                          errorWidget: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
                       const SizedBox(height: 8),

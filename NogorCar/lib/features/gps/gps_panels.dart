@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -99,7 +99,11 @@ class DeviceDropdown extends StatelessWidget {
 
 /// Renders provider rows (scalar fields only) as a simple list.
 class KvListView extends StatelessWidget {
-  const KvListView({super.key, required this.rows, this.emptyText = 'কোনো তথ্য নেই'});
+  const KvListView({
+    super.key,
+    required this.rows,
+    this.emptyText = 'কোনো তথ্য নেই',
+  });
 
   final List<Map<String, dynamic>> rows;
   final String emptyText;
@@ -122,7 +126,7 @@ class KvListView extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: rows.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
         final row = rows[i];
         String? titleKey;
@@ -152,7 +156,6 @@ class KvListView extends StatelessWidget {
 
 class _PanelLoader<T> extends StatefulWidget {
   const _PanelLoader({
-    super.key,
     required this.loader,
     required this.builder,
     this.autoLoad = false,
@@ -245,15 +248,12 @@ class ObjectsPanel extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: devices.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
         final d = devices[i];
         final meta = statusMetaFor('${d['status'] ?? 'unknown'}');
         return ListTile(
-          leading: CircleAvatar(
-            radius: 10,
-            backgroundColor: meta.color,
-          ),
+          leading: CircleAvatar(radius: 10, backgroundColor: meta.color),
           title: Text(deviceNameOf(d)),
           subtitle: Text(
             d['speed'] == null
@@ -371,7 +371,8 @@ double haversineKm(double lat1, double lng1, double lat2, double lng2) {
   const r = 6371.0;
   final dLat = (lat2 - lat1) * math.pi / 180;
   final dLng = (lng2 - lng1) * math.pi / 180;
-  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+  final a =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(lat1 * math.pi / 180) *
           math.cos(lat2 * math.pi / 180) *
           math.sin(dLng / 2) *
@@ -392,7 +393,7 @@ class HistoryPanel extends StatefulWidget {
   final List<DeviceMap> devices;
   final String? initialDeviceId;
   final void Function(String deviceId, List<Map<String, dynamic>> points)
-      onPlay;
+  onPlay;
 
   @override
   State<HistoryPanel> createState() => _HistoryPanelState();
@@ -509,10 +510,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
           const SizedBox(height: 10),
           Text(_error!, style: const TextStyle(color: NogorColors.danger)),
         ],
-        if (_summary != null) ...[
-          const SizedBox(height: 10),
-          Text(_summary!),
-        ],
+        if (_summary != null) ...[const SizedBox(height: 10), Text(_summary!)],
       ],
     );
   }
@@ -594,8 +592,7 @@ class _DashboardViewState extends State<DashboardView> {
 
   @override
   Widget build(BuildContext context) {
-    final summary =
-        (_data?['summary'] as Map?)?.cast<String, dynamic>() ?? {};
+    final summary = (_data?['summary'] as Map?)?.cast<String, dynamic>() ?? {};
     final device = (_data?['device'] as Map?)?.cast<String, dynamic>();
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -632,7 +629,9 @@ class _DashboardViewState extends State<DashboardView> {
                       ? statusMetaFor('${device['status']}').label
                       : '${statusMetaFor('${device['status']}').label} • ${device['speed']} km/h',
                 ),
-                trailing: StatusChip(status: '${device['status'] ?? 'unknown'}'),
+                trailing: StatusChip(
+                  status: '${device['status'] ?? 'unknown'}',
+                ),
               ),
             ),
           const SizedBox(height: 12),
@@ -706,7 +705,8 @@ class SimpleDeviceListPanel extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function(
     GpsService service,
     String deviceId,
-  ) loader;
+  )
+  loader;
 
   @override
   State<SimpleDeviceListPanel> createState() => _SimpleDeviceListPanelState();
@@ -737,7 +737,10 @@ class _SimpleDeviceListPanelState extends State<SimpleDeviceListPanel> {
           key: ValueKey(_tick),
           loader: () async {
             final id = _deviceId;
-            if (id == null) return const [];
+            if (id == null) {
+              widget.service; // keep analyzer quiet about unused in closure
+              throw Exception('আগে গাড়ি বাছাই করুন');
+            }
             return widget.loader(widget.service, id);
           },
           builder: (context, rows) => KvListView(rows: rows),
@@ -759,17 +762,10 @@ class _SimpleDeviceListPanelState extends State<SimpleDeviceListPanel> {
   }
 }
 
-class DriversPanel extends StatefulWidget {
+class DriversPanel extends StatelessWidget {
   const DriversPanel({super.key, required this.service});
 
   final GpsService service;
-
-  @override
-  State<DriversPanel> createState() => _DriversPanelState();
-}
-
-class _DriversPanelState extends State<DriversPanel> {
-  int _tick = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -777,27 +773,28 @@ class _DriversPanelState extends State<DriversPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PanelLoader<List<Map<String, dynamic>>>(
-          key: ValueKey(_tick),
-          loader: widget.service.drivers,
+          loader: service.drivers,
           builder: (context, rows) => KvListView(rows: rows),
         ),
         const SizedBox(height: 12),
-        NogorButton(
-          label: 'Drivers লোড করুন',
-          icon: Icons.person_outline,
-          onPressed: () => setState(() => _tick++),
-        ),
+        const _ReloadButtonHint(),
       ],
     );
   }
 }
 
+class _ReloadButtonHint extends StatelessWidget {
+  const _ReloadButtonHint();
+
+  @override
+  Widget build(BuildContext context) {
+    // Panel re-opens reload the loader via a fresh widget key in LiveMap.
+    return const SizedBox.shrink();
+  }
+}
+
 class AddressPanel extends StatefulWidget {
-  const AddressPanel({
-    super.key,
-    required this.service,
-    required this.onPoint,
-  });
+  const AddressPanel({super.key, required this.service, required this.onPoint});
 
   final GpsService service;
   final void Function(double lat, double lng, String label) onPoint;
@@ -887,10 +884,7 @@ class _AddressPanelState extends State<AddressPanel> {
           loading: _busy,
           onPressed: _reverse,
         ),
-        if (_address != null) ...[
-          const SizedBox(height: 10),
-          Text(_address!),
-        ],
+        if (_address != null) ...[const SizedBox(height: 10), Text(_address!)],
         const Divider(height: 24),
         const Text(
           'ঠিকানা খুঁজে ম্যাপে যান',
@@ -919,11 +913,7 @@ class _AddressPanelState extends State<AddressPanel> {
 }
 
 class ReportsPanel extends StatefulWidget {
-  const ReportsPanel({
-    super.key,
-    required this.service,
-    required this.devices,
-  });
+  const ReportsPanel({super.key, required this.service, required this.devices});
 
   final GpsService service;
   final List<DeviceMap> devices;
@@ -986,8 +976,11 @@ class _ReportsPanelState extends State<ReportsPanel> {
           children: [
             for (final t in fallbackTypes)
               ChoiceChip(
-                label: Text('${t['name'] ?? t['type'] ?? t['label'] ?? 'Report'}'),
-                selected: _type == '${t['name'] ?? t['type'] ?? t['label'] ?? ''}',
+                label: Text(
+                  '${t['name'] ?? t['type'] ?? t['label'] ?? 'Report'}',
+                ),
+                selected:
+                    _type == '${t['name'] ?? t['type'] ?? t['label'] ?? ''}',
                 onSelected: (_) => setState(
                   () => _type = '${t['name'] ?? t['type'] ?? t['label'] ?? ''}',
                 ),
@@ -1041,7 +1034,9 @@ class _ReportsPanelState extends State<ReportsPanel> {
               : widget.service.reports(type: _type, from: from, to: to),
           builder: (context, rows) => KvListView(
             rows: rows,
-            emptyText: _tick == 0 ? 'Report লোড করতে বোতাম চাপুন' : 'কোনো Report নেই',
+            emptyText: _tick == 0
+                ? 'Report লোড করতে বোতাম চাপুন'
+                : 'কোনো Report নেই',
           ),
         ),
       ],
@@ -1266,7 +1261,9 @@ class _CommandPanelState extends State<CommandPanel> {
 
     final ok = await showConfirmDialog(
       context,
-      title: command == 'engine_off' ? 'Engine OFF পাঠাবেন?' : 'Engine ON পাঠাবেন?',
+      title: command == 'engine_off'
+          ? 'Engine OFF পাঠাবেন?'
+          : 'Engine ON পাঠাবেন?',
       body:
           '${deviceNameOf(dev)} গাড়িতে ${command == 'engine_off' ? 'Engine OFF' : 'Engine ON'} command পাঠানো হবে।',
       confirmLabel: 'পাঠান',

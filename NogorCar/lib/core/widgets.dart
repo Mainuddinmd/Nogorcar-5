@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shimmer/shimmer.dart';
@@ -79,21 +79,16 @@ class NogorButton extends StatelessWidget {
           const SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: Colors.white,
+            ),
           )
         else if (icon != null) ...[
           Icon(icon, size: 20),
           const SizedBox(width: 8),
         ],
-        if (!loading)
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ),
+        if (!loading) Text(label),
       ],
     );
     final btn = ElevatedButton(
@@ -237,15 +232,18 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: NogorColors.muted.withValues(alpha: 0.6)),
+            Icon(
+              icon,
+              size: 56,
+              color: NogorColors.muted.withValues(alpha: 0.6),
+            ),
             const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
@@ -284,7 +282,11 @@ class ErrorRetry extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.wifi_off_rounded, size: 48, color: NogorColors.danger),
+            const Icon(
+              Icons.wifi_off_rounded,
+              size: 48,
+              color: NogorColors.danger,
+            ),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -302,7 +304,12 @@ class ErrorRetry extends StatelessWidget {
 }
 
 class NogorSkeletonBox extends StatelessWidget {
-  const NogorSkeletonBox({super.key, this.height = 16, this.width, this.radius = 8});
+  const NogorSkeletonBox({
+    super.key,
+    this.height = 16,
+    this.width,
+    this.radius = 8,
+  });
 
   final double height;
   final double? width;
@@ -335,8 +342,8 @@ class SkeletonCardList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: count,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (_, __) => const Card(
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, _) => const Card(
         child: Padding(
           padding: EdgeInsets.all(16),
           child: Column(
@@ -437,11 +444,11 @@ class SectionCard extends StatelessWidget {
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),
@@ -490,7 +497,9 @@ Future<void> openWhatsApp(
     showSnack(context, 'WhatsApp নম্বর সেট করা হয়নি', isError: true);
     return;
   }
-  final uri = Uri.parse('https://wa.me/$n?text=${Uri.encodeComponent(message)}');
+  final uri = Uri.parse(
+    'https://wa.me/$n?text=${Uri.encodeComponent(message)}',
+  );
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
@@ -563,7 +572,11 @@ class LogoBadge extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(size * 0.28),
       ),
-      child: Icon(Icons.directions_car_filled, color: Colors.white, size: size * 0.58),
+      child: Icon(
+        Icons.directions_car_filled,
+        color: Colors.white,
+        size: size * 0.58,
+      ),
     );
   }
 }
@@ -637,7 +650,10 @@ class NogorTopBar extends StatelessWidget {
                 if (isAdmin)
                   TextButton.icon(
                     onPressed: onAdmin,
-                    icon: const Icon(Icons.admin_panel_settings_outlined, size: 19),
+                    icon: const Icon(
+                      Icons.admin_panel_settings_outlined,
+                      size: 19,
+                    ),
                     label: const Text('Admin'),
                   ),
                 FilledButton.tonalIcon(
@@ -720,7 +736,8 @@ class NogorBottomNav extends StatelessWidget {
             item('gps', Icons.gps_fixed, 'GPS Live'),
             if (isLoggedIn)
               item('applications', Icons.description_outlined, 'আবেদন'),
-            if (isAdmin) item('admin', Icons.admin_panel_settings_outlined, 'Admin'),
+            if (isAdmin)
+              item('admin', Icons.admin_panel_settings_outlined, 'Admin'),
             item(
               'profile',
               Icons.person_outline,

@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_model.dart';
@@ -20,11 +20,7 @@ class HomeScreen extends StatelessWidget {
       initialData: model.homeConfig,
       builder: (context, snap) {
         final cfg = snap.data ?? model.homeConfig ?? <String, dynamic>{};
-        return _HomeBody(
-          cfg: cfg,
-          offline: snap.hasError,
-          model: model,
-        );
+        return _HomeBody(cfg: cfg, offline: snap.hasError, model: model);
       },
     );
   }
@@ -70,9 +66,12 @@ class _HomeBodyState extends State<_HomeBody> {
     return v is String && v.trim().isNotEmpty ? v : null;
   }
 
-  bool get _gpsReady => cfg['gpsPrice'] != null && (cfg['gpsBkash'] as String?)?.isNotEmpty == true;
+  bool get _gpsReady =>
+      cfg['gpsPrice'] != null &&
+      (cfg['gpsBkash'] as String?)?.isNotEmpty == true;
   bool get _auctionReady =>
-      cfg['auctionPrice'] != null && (cfg['auctionBkash'] as String?)?.isNotEmpty == true;
+      cfg['auctionPrice'] != null &&
+      (cfg['auctionBkash'] as String?)?.isNotEmpty == true;
 
   Future<void> _applyGps() async {
     if (!model.isLoggedIn) {
@@ -103,14 +102,19 @@ class _HomeBodyState extends State<_HomeBody> {
 
   Future<void> _refresh() async {
     try {
-      final data = await FirestoreService.fetchConfig();
-      if (data.isNotEmpty) {
+      final snap = await FirestoreService.db.doc('config/public').get();
+      final data = snap.data();
+      if (data != null) {
         model.setHomeConfig(data);
         await FirestoreService.cacheConfig(data);
       }
     } catch (_) {
       if (mounted) {
-        showSnack(context, 'আপডেট করা যায়নি — সংযোগ যাচাই করুন', isError: true);
+        showSnack(
+          context,
+          'আপডেট করা যায়নি — সংযোগ যাচাই করুন',
+          isError: true,
+        );
       }
     }
   }
@@ -123,7 +127,11 @@ class _HomeBodyState extends State<_HomeBody> {
       rows.add(
         Row(
           children: [
-            const Icon(Icons.payments_outlined, size: 18, color: NogorColors.muted),
+            const Icon(
+              Icons.payments_outlined,
+              size: 18,
+              color: NogorColors.muted,
+            ),
             const SizedBox(width: 8),
             Text(
               'মূল্য: ${fmtTaka(price)} / ৩০ দিন',
@@ -134,9 +142,7 @@ class _HomeBodyState extends State<_HomeBody> {
       );
     }
     if (bkash != null && bkash.isNotEmpty) {
-      rows.add(
-        const SizedBox(height: 8),
-      );
+      rows.add(const SizedBox(height: 8));
       rows.add(
         Row(
           children: [
@@ -152,10 +158,7 @@ class _HomeBodyState extends State<_HomeBody> {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: rows,
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
   @override
@@ -186,10 +189,16 @@ class _HomeBodyState extends State<_HomeBody> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.wifi_off_rounded, size: 18, color: NogorColors.text),
+                  const Icon(
+                    Icons.wifi_off_rounded,
+                    size: 18,
+                    color: NogorColors.text,
+                  ),
                   const SizedBox(width: 8),
                   const Expanded(
-                    child: Text('আপনি offline আছেন — শেষ সংরক্ষিত তথ্য দেখানো হচ্ছে।'),
+                    child: Text(
+                      'আপনি offline আছেন — শেষ সংরক্ষিত তথ্য দেখানো হচ্ছে।',
+                    ),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _retryTick++),
@@ -217,12 +226,14 @@ class _HomeBodyState extends State<_HomeBody> {
                             child: CachedNetworkImage(
                               imageUrl: images[i],
                               fit: BoxFit.cover,
-                              placeholder: (_, __) => const NogorSkeletonBox(
+                              placeholder: (_, _) => const NogorSkeletonBox(
                                 height: 200,
                                 radius: 16,
                               ),
-                              errorWidget: (_, __, ___) => Container(
-                                color: NogorColors.primary.withValues(alpha: 0.1),
+                              errorWidget: (_, _, _) => Container(
+                                color: NogorColors.primary.withValues(
+                                  alpha: 0.1,
+                                ),
                                 alignment: Alignment.center,
                                 child: const Icon(
                                   Icons.directions_car_filled,
@@ -273,7 +284,9 @@ class _HomeBodyState extends State<_HomeBody> {
                         _priceBlock('gps'),
                         const SizedBox(height: 12),
                         NogorButton(
-                          label: _gpsReady ? 'GPS Apply করুন' : 'GPS Apply করুন',
+                          label: _gpsReady
+                              ? 'GPS Apply করুন'
+                              : 'GPS Apply করুন',
                           icon: Icons.speed,
                           onPressed: _gpsReady ? _applyGps : null,
                         ),
@@ -288,7 +301,9 @@ class _HomeBodyState extends State<_HomeBody> {
                         if (model.isLoggedIn) ...[
                           const SizedBox(height: 8),
                           StreamBuilder<List<Map<String, dynamic>>>(
-                            stream: FirestoreService.activeGpsStream(model.uid!),
+                            stream: FirestoreService.activeGpsStream(
+                              model.uid!,
+                            ),
                             builder: (context, snap) {
                               final hasActive =
                                   (snap.data?.isNotEmpty ?? false);
