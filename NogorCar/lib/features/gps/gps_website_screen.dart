@@ -42,13 +42,18 @@ class _GpsWebsiteScreenState extends State<GpsWebsiteScreen> {
   ///    Send command, Show point, Show address, Maintenance,
   ///    Sharing, Setup) completely, and center the always-visible
   ///    status/objects panel (#sidebar: status counters, Objects/
-  ///    Events/History tabs, search, object list) horizontally on
-  ///    screen (left:50% + translateX(-50%), max-width 94vw) with
-  ///    .content's left reserve removed, so the panel stays visible
-  ///    and API-connected with no empty gap on the left.
+  ///    Events/History tabs, search, object list) centered on
+  ///    screen — desktop/web: both axes (top:50% +
+  ///    translate(-50%,-50%), height capped to the viewport);
+  ///    mobile app (<768px): full-screen fit (100vw × 100%,
+  ///    square edges) — with .content's left reserve removed.
+  ///    The panel stays visible, interactive and API-connected:
+  ///    live counters/objects/search/tabs load from the site's
+  ///    API, and a top pill shows a loading state plus a
+  ///    tap-to-reload error state if the object list never arrives.
   /// 3. On app-shell pages only (header/navbar present), pin
-  ///    .content (and the centered #sidebar panel) to the full
-  ///    viewport height starting at the very top (header hidden)
+  ///    .content to the full viewport height starting at the very
+  ///    top (header hidden)
   ///    and lock page-level scrolling — internal panels keep their
   ///    own scrolling, so there is no page-level horizontal/
   ///    vertical drag on mobile or desktop widths. Non-shell
@@ -76,7 +81,8 @@ var css='#header,.main-navbar{display:none!important}'
 +'.content{margin-top:0!important;margin-left:0!important}';
 if(shell){
 css+='.content{height:100vh!important;max-height:100vh!important}'
-+'#sidebar{top:0!important;height:100vh!important;max-height:100vh!important}'
++'@media (max-width:767px){#sidebar{width:100vw!important;max-width:100vw!important;top:0!important;height:100%!important;max-height:100%!important;border-radius:0!important}}'
++'@media (min-width:768px){#sidebar{top:50%!important;transform:translate(-50%,-50%)!important;max-height:calc(100vh - 32px)!important}}'
 +'html,body{height:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:hidden!important}';
 }
 css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:rgba(15,23,42,0.94);border-radius:999px;padding:7px;box-shadow:0 10px 30px rgba(0,0,0,0.35)}'
@@ -85,7 +91,9 @@ css+='#nc-bottomnav{position:fixed;left:50%;transform:translateX(-50%);bottom:ca
 +'#nc-dash-btn svg{display:block}'
 +'.nc-spin{width:17px;height:17px;border-radius:50%;border:2.5px solid rgba(255,255,255,0.35);border-top-color:#fff;animation:ncspin 0.7s linear infinite}'
 +'@keyframes ncspin{to{transform:rotate(360deg)}}'
-+'#nc-dash-error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:99999;background:#DC2626;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.35);display:none;cursor:pointer;max-width:92vw;text-align:center;font-family:inherit}';
++'#nc-dash-error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:99999;background:#DC2626;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.35);display:none;cursor:pointer;max-width:92vw;text-align:center;font-family:inherit}'
++'#nc-data-pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:99999;background:rgba(15,23,42,0.92);color:#fff;padding:8px 16px;border-radius:999px;font-size:12.5px;font-weight:700;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,0.3);max-width:92vw;text-align:center}'
++'#nc-data-pill.nc-err{background:#DC2626;cursor:pointer}';
 s.textContent=css;
 (document.head||document.documentElement).appendChild(s);
 
@@ -158,6 +166,26 @@ document.body.appendChild(bar);
 bar.querySelector('#nc-dash-btn').addEventListener('click',function(){
 loadDashboard(this);
 });
+}
+if(shell&&document.getElementById('ajax-items')&&!document.getElementById('nc-data-pill')){
+var pill=document.createElement('div');
+pill.id='nc-data-pill';
+pill.textContent='অবজেক্ট লোড হচ্ছে…';
+document.body.appendChild(pill);
+var ptries=0;
+var piv=setInterval(function(){
+ptries++;
+var box=document.getElementById('ajax-items');
+if(box&&box.children.length>0){
+clearInterval(piv);
+pill.remove();
+}else if(ptries>=30){
+clearInterval(piv);
+pill.textContent='ডেটা লোড করা যায়নি। আবার চেষ্টা করতে tap করুন।';
+pill.className='nc-err';
+pill.addEventListener('click',function(){location.reload();});
+}
+},500);
 }
 }catch(e){}})();
 """;
