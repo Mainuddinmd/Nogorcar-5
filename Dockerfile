@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
 # Get dependencies with retry logic for network resilience
-RUN for i in 1 2 3; do flutter pub get --verbose && break || sleep 15; done
+RUN for i in 1 2 3; do flutter pub get && break || sleep 15; done
 
 # Copy entire project
 COPY NogorCar/ ./
