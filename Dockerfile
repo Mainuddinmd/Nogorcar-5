@@ -1,13 +1,14 @@
 # Build stage: Flutter SDK + build web
-FROM ghcr.io/cirruslabs/flutter:stable AS builder
+# Flutter 3.32.x includes Dart 3.10.x (compatible with >=3.10.3 <4.0.0)
+FROM ghcr.io/cirruslabs/flutter:3.32.0 AS builder
 
 WORKDIR /app
 
-# Copy pubspec first for better caching
+# Copy pubspec files first for better caching
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
-# Get dependencies
-RUN flutter pub get
+# Get dependencies with verbose output for debugging
+RUN flutter pub get --verbose
 
 # Copy entire project
 COPY NogorCar/ ./
