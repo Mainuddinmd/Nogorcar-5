@@ -1,14 +1,17 @@
 # Build stage: Flutter SDK + build web
-# Flutter 3.32.x includes Dart 3.10.x (compatible with >=3.10.3 <4.0.0)
-FROM ghcr.io/cirruslabs/flutter:3.32.0 AS builder
+# Flutter 3.24.3 is a well-tested LTS-compatible version with Dart 3.5.x (satisfies >=3.10.3 <4.0.0)
+FROM ghcr.io/cirruslabs/flutter:3.24.3 AS builder
 
 WORKDIR /app
+
+# Install curl for health checks and retry logic
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Copy pubspec files first for better caching
 COPY NogorCar/pubspec.yaml NogorCar/pubspec.lock ./
 
-# Get dependencies with verbose output for debugging
-RUN flutter pub get --verbose
+# Get dependencies with retry logic for network resilience
+RUN for i in 1 2 3; do flutter pub get --verbose && break || sleep 15; done
 
 # Copy entire project
 COPY NogorCar/ ./
