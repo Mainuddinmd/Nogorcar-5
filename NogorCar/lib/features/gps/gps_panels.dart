@@ -156,6 +156,7 @@ class KvListView extends StatelessWidget {
 
 class _PanelLoader<T> extends StatefulWidget {
   const _PanelLoader({
+    super.key,
     required this.loader,
     required this.builder,
     this.autoLoad = false,

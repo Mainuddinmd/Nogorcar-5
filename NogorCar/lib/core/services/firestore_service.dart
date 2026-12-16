@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -30,6 +31,7 @@ class ApiService {
   ApiService._();
 
   static SupabaseClient get client => Supabase.instance.client;
+  static FirebaseFirestore get db => FirebaseFirestore.instance;
 
   /// Call a nogorcar-api action and return its data map (server writes only).
   static Future<Map<String, dynamic>?> callFn(

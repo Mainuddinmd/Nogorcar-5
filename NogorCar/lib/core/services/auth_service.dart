@@ -15,6 +15,18 @@ class AuthService {
 
   static String? get currentUid => _client.auth.currentUser?.id;
 
+  static Future<bool> hasAdminClaim(dynamic user) async {
+    if (user == null) return false;
+    try {
+      final uid = (user as dynamic).id ?? (user as dynamic).uid;
+      if (uid == null) return false;
+      final res = await _client.from('users').select('role').eq('id', uid).maybeSingle();
+      return res?['role'] == 'admin';
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String fnError(Object e) {
     if (e is ApiException) return e.message;
     if (e is AuthException) {

@@ -369,11 +369,10 @@ class _LiveMapScreenState extends State<LiveMapScreen>
           _loading = false;
           _timer?.cancel();
         });
-      } else if (e is FirebaseFunctionsException &&
-          e.code == 'permission-denied') {
+      } else if (e is ApiException && e.code == 'permission-denied') {
         setState(() {
           _noSub = true;
-          _noSubMessage = e.message ?? 'GPS-এর মেয়াদ শেষ';
+          _noSubMessage = e.message.isNotEmpty ? e.message : 'GPS-এর মেয়াদ শেষ';
           _loading = false;
           _timer?.cancel();
         });

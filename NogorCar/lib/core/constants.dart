@@ -19,6 +19,8 @@ const String kReferralBaseUrl = 'https://nogorcar.web.app/';
 ///   flutter run --dart-define=FCM_VAPID_KEY=....
 /// (Firebase console → Project settings → Cloud Messaging → Web Push certificates)
 const String kWebVapidKey = String.fromEnvironment('FCM_VAPID_KEY');
+const String kSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const String kSupabasePublishableKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 const String kFunctionsRegion = 'us-central1';
 
