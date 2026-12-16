@@ -1,5 +1,5 @@
 # Build stage: Flutter SDK + build web
-FROM ghcr.io/cirruslabs/flutter:3.24.3 AS builder
+FROM ghcr.io/cirruslabs/flutter:3.32.0 AS builder
 
 WORKDIR /app
 
